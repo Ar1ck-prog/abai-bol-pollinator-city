@@ -42,6 +42,7 @@ export const IconGrass = (p: P) => (<svg {...base(p)}><path d="M3 20h18M6 20c0-5
 export const IconDrop = (p: P) => (<svg {...base(p)}><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z" /></svg>);
 export const IconCheck = (p: P) => (<svg {...base(p)}><path d="m5 12 5 5 9-10" /></svg>);
 export const IconCoin = (p: P) => (<svg {...base(p)}><circle cx="12" cy="12" r="8" /><path d="M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4M12 7.5v1.5M12 15.5V17" /></svg>);
+export const IconCompare = (p: P) => (<svg {...base(p)}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M12 2v20" /><path d="M7 9l-2 3 2 3M17 9l2 3-2 3" /></svg>);
 export const IconCursor = (p: P) => (<svg {...base(p)}><path d="m5 3 14 7-6 2-2 6z" /></svg>);
 export const IconExpand = (p: P) => (<svg {...base(p)}><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>);
 export const IconBee = ({ size = 20, ...p }: P) => (

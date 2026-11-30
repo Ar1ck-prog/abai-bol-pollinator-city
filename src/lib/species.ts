@@ -182,3 +182,9 @@ export function monthsInText(ms: readonly number[]): string {
   if (cont && a.length > 2) return `с ${MONTH_FULL[a[0]].replace(/ь$/, "я").replace(/й$/, "я").replace(/т$/, "та")} по ${MONTH_FULL[a[a.length - 1]]}`;
   return "в " + a.map((m) => MONTH_IN[m]).join(", ").replace(/, ([^,]+)$/, " и $1");
 }
+
+/** 1 месяц, 2 месяца, 5 месяцев */
+export function plural(n: number, [one, few, many]: [string, string, string]) {
+  const a = Math.abs(n) % 100, b = a % 10;
+  return a > 10 && a < 20 ? many : b > 1 && b < 5 ? few : b === 1 ? one : many;
+}

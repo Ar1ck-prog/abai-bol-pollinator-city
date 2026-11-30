@@ -29,6 +29,8 @@ export interface ControllerOptions {
   onWheelHint: () => void;
   onError: (msg: string) => void;
   onReady: () => void;
+  /** Вторая карта для сравнения месяцев: без ввода и маркеров, камера синхронизируется снаружи. */
+  passive?: boolean;
 }
 
 const STYLE = { light: "https://tiles.openfreemap.org/styles/liberty", dark: "https://tiles.openfreemap.org/styles/dark" };
@@ -125,19 +127,20 @@ export class MapController {
       minZoom: 11.5,
       maxZoom: 19,
       maxPitch: 65,
-      attributionControl: { compact: true },
       scrollZoom: false, // колесо не перехватывает прокрутку: только Ctrl/⌘ или после клика по карте
       dragRotate: false,
       pitchWithRotate: false,
       touchPitch: false,
       cooperativeGestures: false,
+      interactive: !opts.passive,
+      attributionControl: opts.passive ? false : { compact: true },
       fadeDuration: 0,
     });
     this.map.touchZoomRotate.disableRotation(); // щипок масштабирует, но не крутит
     this.map.setStyle(isDark() ? STYLE.dark : STYLE.light, { transformStyle: pruneStyle as never });
     this.map.on("style.load", () => { if (this.map.getSource("openmaptiles")) this.addOverlay(); });
     this.map.on("error", (e) => { if (String(e.error?.message ?? "").includes("Failed to fetch")) this.opts.onError("Подложка карты не загрузилась. Проверьте интернет: данные района уже на месте."); });
-    this.bindInput(container);
+    if (!opts.passive) this.bindInput(container);
     const onTheme = () => this.applyTheme();
     window.addEventListener("pc-theme", onTheme);
     const mq = matchMedia("(prefers-color-scheme: dark)");
@@ -395,6 +398,7 @@ export class MapController {
   }
 
   private renderRecs() {
+    if (this.opts.passive) return;
     this.recMarkers.forEach((m) => m.remove());
     this.recMarkers = this.recs.map((r) => {
       const el = document.createElement("button");
@@ -411,6 +415,7 @@ export class MapController {
 
   setPlantings(list: Planting[]) {
     this.plantings = list;
+    if (this.opts.passive) return;
     const keep = new Set(list.map((p) => p.id));
     for (const [id, mk] of this.plantMarkers) if (!keep.has(id)) { mk.remove(); this.plantMarkers.delete(id); }
     // точки одной рекомендации показываем одним ростком

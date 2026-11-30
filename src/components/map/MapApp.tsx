@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { IconCube, IconExpand, IconLayers, IconMinus, IconPlus, Logo } from "../icons";
+import { IconCompare, IconCube, IconExpand, IconLayers, IconMinus, IconPlus, Logo } from "../icons";
 import { ThemeToggle } from "../site/Nav";
 import { loadDistrict, type DistrictData } from "@/lib/district.client";
 import type { MapBoot } from "@/lib/boot";
@@ -12,6 +12,7 @@ import {
 } from "@/lib/model";
 import { PLANT_BY_ID, SEASON } from "@/lib/species";
 import type { LayerKey, MapController, Selection } from "./controller";
+import { Compare } from "./Compare";
 import { DetailView, DistrictView, SimView } from "./PanelViews";
 import { Search, type SearchHit } from "./Search";
 import { SeasonBar } from "./SeasonBar";
@@ -48,6 +49,9 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
   const [mode3d, setMode3d] = useState(false);
   const [busy3d, setBusy3d] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
+  const [compare, setCompare] = useState(false);
+  const [mainCtrl, setMainCtrl] = useState<MapController | null>(null);
+  const [monthB, setMonthB] = useState(6);
   const [toast, setToast] = useState<string | null>(null);
   const toastT = useRef<number>(0);
 
@@ -141,9 +145,10 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
         onReady: () => !dead && setReady(true),
       });
       ctrlRef.current = ctrl;
+      setMainCtrl(ctrl);
       ctrl.setRecs(recs);
     }).catch(() => setError("Карта не загрузилась. Обновите страницу."));
-    return () => { dead = true; ctrl?.destroy(); ctrlRef.current = null; };
+    return () => { dead = true; ctrl?.destroy(); ctrlRef.current = null; setMainCtrl(null); };
   }, [boot, recs]);
 
   // синхронизация состояния с картой
@@ -306,8 +311,17 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
           className={`pointer-events-auto flex h-11 items-center gap-2 rounded-md border px-3 text-sm font-semibold shadow-float ${mode3d ? "border-ink bg-ink text-bg" : "border-line bg-surface hover:border-ink"}`}>
           <IconCube size={18} />{busy3d ? "…" : "3D"}
         </button>
+        <button type="button" onClick={() => { if (!compare) { setMonthB(month === boot.hungryMonth ? 6 : boot.hungryMonth); if (mode3d) { void ctrlRef.current?.set3D(false); setMode3d(false); } } setCompare(!compare); }}
+          disabled={!ready} aria-pressed={compare} aria-label="Сравнить два месяца шторкой"
+          className={`pointer-events-auto flex h-11 items-center gap-2 rounded-md border px-3 text-sm font-semibold shadow-float ${compare ? "border-ink bg-ink text-bg" : "border-line bg-surface hover:border-ink"}`}>
+          <IconCompare size={18} /><span className="hidden md:inline">Сравнить</span>
+        </button>
         <div className="pointer-events-auto hidden sm:block"><ThemeToggle /></div>
       </div>
+      {compare && ready && mainCtrl && (
+        <Compare main={mainCtrl} boot={boot} monthA={month} monthB={monthB} setMonthB={setMonthB}
+          stats={calc.sim ? calc.stats : null} onClose={() => setCompare(false)} />
+      )}
 
       {/* масштаб (для мыши и клавиатуры; на телефоне есть щипок) */}
       <div className="absolute right-3 top-[76px] z-10 hidden flex-col gap-1 sm:flex lg:right-[404px]">
