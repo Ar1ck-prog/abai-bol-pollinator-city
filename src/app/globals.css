@@ -1,0 +1,258 @@
+@import "tailwindcss";
+
+/* Токены описаны в DESIGN.md. Меняем значение там и здесь одновременно. */
+:root {
+  color-scheme: light;
+  --bg: #f5f2ea;
+  --surface: #ffffff;
+  --sunken: #ede8dc;
+  --ink: #1b231e;
+  --muted: #5a6058;
+  --line: #dcd5c6;
+  --pollen: #e2a91b;
+  --pollen-ink: #7a5200;
+  --pollen-soft: #f8ebc5;
+  --on-pollen: #1e1500;
+  --violet: #6a4bcf;
+  --violet-soft: #ece6fb;
+  --on-violet: #ffffff;
+  --hungry: #d55e00;
+  --hungry-ink: #a8430c;
+  --hungry-soft: #fbe3d3;
+  --fed: #009e73;
+  --fed-ink: #0b7a57;
+  --heat-0: #d55e00;
+  --heat-1: #f2b880;
+  --heat-2: #7fd1b4;
+  --heat-3: #009e73;
+  --t0: #9aa39c;
+  --t1: #a9c48f;
+  --t2: #e6bc45;
+  --t3: #b8690a;
+  --shadow-float: 0 12px 32px -16px rgb(20 30 25 / 0.35);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0f1512;
+    --surface: #161e1a;
+    --sunken: #1c2621;
+    --ink: #e6ece7;
+    --muted: #9eaaa2;
+    --line: #2a3630;
+    --pollen: #f0be3e;
+    --pollen-ink: #f3d07a;
+    --pollen-soft: #3a3015;
+    --on-pollen: #1e1500;
+    --violet: #a990f7;
+    --violet-soft: #2a2345;
+    --on-violet: #0f1512;
+    --hungry: #f08a4b;
+    --hungry-ink: #f4a271;
+    --hungry-soft: #3e2418;
+    --fed: #3cc79a;
+    --fed-ink: #5ed6ac;
+    --heat-0: #f08a4b;
+    --heat-1: #c9814a;
+    --heat-2: #2f8f70;
+    --heat-3: #3cc79a;
+    --t0: #6f8077;
+    --t1: #86a777;
+    --t2: #e2b443;
+    --t3: #f08a2c;
+    --shadow-float: 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1512;
+  --surface: #161e1a;
+  --sunken: #1c2621;
+  --ink: #e6ece7;
+  --muted: #9eaaa2;
+  --line: #2a3630;
+  --pollen: #f0be3e;
+  --pollen-ink: #f3d07a;
+  --pollen-soft: #3a3015;
+  --on-pollen: #1e1500;
+  --violet: #a990f7;
+  --violet-soft: #2a2345;
+  --on-violet: #0f1512;
+  --hungry: #f08a4b;
+  --hungry-ink: #f4a271;
+  --hungry-soft: #3e2418;
+  --fed: #3cc79a;
+  --fed-ink: #5ed6ac;
+  --heat-0: #f08a4b;
+  --heat-1: #c9814a;
+  --heat-2: #2f8f70;
+  --heat-3: #3cc79a;
+  --t0: #6f8077;
+  --t1: #86a777;
+  --t2: #e2b443;
+  --t3: #f08a2c;
+  --shadow-float: 0 12px 32px -12px rgb(0 0 0 / 0.6);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-pollen: var(--pollen);
+  --color-pollen-ink: var(--pollen-ink);
+  --color-pollen-soft: var(--pollen-soft);
+  --color-on-pollen: var(--on-pollen);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --color-on-violet: var(--on-violet);
+  --color-hungry: var(--hungry);
+  --color-hungry-ink: var(--hungry-ink);
+  --color-hungry-soft: var(--hungry-soft);
+  --color-fed: var(--fed);
+  --color-fed-ink: var(--fed-ink);
+  --color-t0: var(--t0);
+  --color-t1: var(--t1);
+  --color-t2: var(--t2);
+  --color-t3: var(--t3);
+
+  --font-display: var(--font-unbounded), "Segoe UI", system-ui, sans-serif;
+  --font-sans: var(--font-manrope), "Segoe UI", system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.625rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.125rem;
+  --text-4xl: 2.5rem;
+  --text-4xl--line-height: 2.75rem;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+
+  --shadow-float: var(--shadow-float);
+  --ease-out-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 80px;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.625;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  text-wrap: balance;
+  letter-spacing: -0.01em;
+}
+:focus-visible {
+  outline: 2px solid var(--violet);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+::selection {
+  background: var(--pollen-soft);
+  color: var(--ink);
+}
+
+@utility eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--pollen-ink);
+}
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+@utility wrap-page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 1200px;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px));
+  @media (width >= 40rem) {
+    padding-inline: 24px;
+  }
+  @media (width >= 64rem) {
+    padding-inline: 32px;
+  }
+}
+
+/* Переходы между страницами (View Transitions, где поддерживаются) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+::view-transition-old(.page) {
+  animation: 180ms cubic-bezier(0.4, 0, 1, 1) both vt-out;
+}
+::view-transition-new(.page) {
+  animation: 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both vt-in;
+}
+@keyframes vt-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* печать: отчёт для акимата сохраняется в PDF */
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm 14mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #111 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
