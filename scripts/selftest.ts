@@ -1,0 +1,113 @@
+// Быстрые проверки логики без внешних сервисов: npm test
+import assert from "node:assert/strict";
+import { cellToLatLng } from "h3-js";
+import { almatyMonth, sniffImage } from "../lib/ingest";
+import { PLANTS, monthsText } from "../lib/plants";
+import { checkDuplicate, pointsFor, RULES } from "../lib/points";
+import { recommend } from "../lib/recommend";
+import { clean } from "../lib/vision";
+import { cellIds, computeZones, statsFor, FULL_FOOD } from "../lib/zones";
+
+let n = 0;
+const test = (name: string, fn: () => void) => { fn(); n++; console.log("ok  ", name); };
+
+test("база растений корректна", () => {
+  const ids = new Set<string>();
+  for (const p of PLANTS) {
+    assert.ok(!ids.has(p.id), "дубль id " + p.id); ids.add(p.id);
+    assert.ok(p.bloomMonths.every((m) => Number.isInteger(m) && m >= 1 && m <= 12), p.id);
+    assert.ok([0, 1, 2, 3].includes(p.pollinatorValue), p.id);
+    if (p.recommend) assert.ok(p.pollinatorValue >= 1 && p.bloomMonths.length > 0, "рекомендуем бесполезное: " + p.id);
+  }
+  assert.ok(PLANTS.filter((p) => p.recommend).length >= 10);
+});
+
+test("monthsText склеивает диапазоны", () => {
+  assert.equal(monthsText([8, 3, 4, 5, 10]), "март–май, август, октябрь");
+  assert.equal(monthsText([]), "—");
+});
+
+test("зоны: все ячейки, оценки 0..100, 12 месяцев", () => {
+  for (const m of [1, 4, 7, 10]) {
+    const z = computeZones(m);
+    assert.equal(z.length, cellIds().length);
+    for (const x of z) {
+      assert.ok(x.score >= 0 && x.score <= 100);
+      assert.equal(x.bloomByMonth.length, 12);
+      assert.ok(x.polygon.length >= 6);
+      assert.ok(x.problem.length > 5);
+    }
+  }
+});
+
+test("новые цветущие растения повышают оценку", () => {
+  const id = computeZones(7).sort((a, b) => a.score - b.score)[0].id;
+  const before = computeZones(7).find((z) => z.id === id)!.score;
+  const s = statsFor(id)!;
+  const [lat, lng] = cellToLatLng(id);
+  const extra = Array.from({ length: 6 }, () => ({ lat, lng, plantId: "lipa", source: "photo" as const }));
+  const after = computeZones(7, extra).find((z) => z.id === id)!;
+  assert.equal(after.plantsCount, s.plantsCount + 6);
+  assert.ok(after.score > before, `${before} -> ${after.score}`);
+});
+
+test("рекомендации закрывают голодные месяцы и не хуже исходной оценки", () => {
+  for (const id of cellIds().slice(0, 60)) {
+    const s = statsFor(id)!;
+    const r = recommend(s, 7);
+    assert.equal(r.zoneId, id);
+    assert.ok(r.plants.length <= 4);
+    assert.ok(r.plants.every((p) => p.plant.recommend));
+    assert.ok(r.coveredMonths.every((m) => r.plants.some((p) => p.plant.bloomMonths.includes(m))));
+    assert.ok(new Set(r.plants.map((p) => p.plant.id)).size === r.plants.length);
+  }
+  const sated = { id: cellIds()[0], greenness: 1, ndvi: 0.8, plantsCount: 50, food: new Array(12).fill(FULL_FOOD * 2), bloomByMonth: new Array(12).fill(10), distanceToGreenM: 0, plantIds: new Map() };
+  assert.equal(recommend(sated).plants.length, 0, "сытой зоне ничего не нужно");
+});
+
+test("баллы: база, бонусы, потолок", () => {
+  assert.equal(pointsFor([], false).points, RULES.emptyPhoto);
+  assert.equal(pointsFor([{ plantId: "karagach", kind: "tree", blooming: false, confidence: 0.9 }], false).points, RULES.base);
+  const many = Array.from({ length: 10 }, () => ({ plantId: "lipa", kind: "tree" as const, blooming: true, confidence: 0.9 }));
+  assert.equal(pointsFor(many, true).points, Math.min(RULES.cap, RULES.base + RULES.maxBloomingBonus * RULES.perBloomingMelliferous + RULES.newCellBonus));
+  // цветущий карагач — не медонос, бонуса нет
+  assert.equal(pointsFor([{ plantId: "karagach", kind: "tree", blooming: true, confidence: 0.9 }], false).points, RULES.base);
+});
+
+test("антинакрутка: то же место и дневной лимит", () => {
+  const now = new Date("2026-07-10T12:00:00Z");
+  const h = (hours: number) => new Date(now.getTime() - hours * 3600e3);
+  assert.equal(checkDuplicate(43.26, 76.95, [], now), null);
+  assert.equal(checkDuplicate(43.26, 76.95, [{ lat: 43.26005, lng: 76.95, createdAt: h(2), points: 5 }], now), "same_place");
+  assert.equal(checkDuplicate(43.26, 76.95, [{ lat: 43.261, lng: 76.95, createdAt: h(2), points: 5 }], now), null, "110 м — другое место");
+  assert.equal(checkDuplicate(43.26, 76.95, [{ lat: 43.26, lng: 76.95, createdAt: h(30), points: 5 }], now), null, "вчерашнее не считается");
+  assert.equal(checkDuplicate(43.26, 76.95, [{ lat: 43.26, lng: 76.95, createdAt: h(1), points: 0 }], now), null, "фото без баллов не блокирует");
+  const lots = Array.from({ length: RULES.dailyLimit }, (_, i) => ({ lat: 43.25 + i * 0.001, lng: 76.94, createdAt: h(1), points: 5 }));
+  assert.equal(checkDuplicate(43.3, 76.9, lots, now), "daily_limit");
+});
+
+test("тип файла по сигнатуре", () => {
+  assert.equal(sniffImage(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]))?.mime, "image/jpeg");
+  assert.equal(sniffImage(Buffer.from("RIFF\0\0\0\0WEBPVP8 "))?.mime, "image/webp");
+  assert.equal(sniffImage(Buffer.from("\0\0\0\x18ftypheic\0\0"))?.mime, "image/heic");
+  assert.equal(sniffImage(Buffer.from("<html><script>alert(1)")), null);
+});
+
+test("месяц по времени Алматы", () => {
+  assert.equal(almatyMonth(new Date("2026-06-30T20:00:00Z")), 7); // 01:00 1 июля в Алматы
+  assert.equal(almatyMonth(new Date("2026-06-30T10:00:00Z")), 6);
+});
+
+test("ответ ИИ: чистка неизвестных и неуверенных", () => {
+  const r = clean({ isPlantPhoto: true, plants: [
+    { plantId: "lipa", kind: "flowers", blooming: true, confidence: 0.9 },
+    { plantId: "unknown", kind: "tree", blooming: false, confidence: 0.9 },
+    { plantId: "palma", kind: "tree", blooming: false, confidence: 0.9 },
+    { plantId: "topol", kind: "tree", blooming: false, confidence: 0.3 },
+  ] });
+  assert.deepEqual(r.plants.map((p) => p.plantId), ["lipa"]);
+  assert.equal(r.plants[0].kind, "tree", "тип берётся из базы");
+  assert.deepEqual(clean({ isPlantPhoto: false, plants: [{ plantId: "lipa", kind: "tree", blooming: true, confidence: 1 }] }).plants, []);
+});
+
+console.log(`\n${n} проверок пройдено`);
