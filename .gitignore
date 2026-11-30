@@ -43,3 +43,6 @@ next-env.d.ts
 !.env.example
 __pycache__
 *.pyc
+
+# копия воркера MapLibre (scripts/copy-vendor.mjs)
+/public/vendor
