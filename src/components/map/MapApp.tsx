@@ -261,7 +261,7 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
   };
 
   return (
-    <div className="fixed inset-0 overflow-hidden bg-sunken" style={{ ["--sheet-h" as string]: "88dvh" }}>
+    <div id="map-root" className="fixed inset-0 overflow-hidden bg-sunken" style={{ ["--sheet-h" as string]: "88dvh" }}>
       <div className="absolute inset-0" role="region" aria-label="Карта центра Алматы: корм для пчёл по ячейкам, деревья и рекомендации">
         <div ref={boxRef} className="h-full w-full" />
       </div>

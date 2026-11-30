@@ -6,8 +6,8 @@ import { Header, TabBar } from "@/components/site/Nav";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
-const unbounded = Unbounded({ variable: "--font-unbounded", subsets: ["latin", "cyrillic"], weight: ["500", "700"], display: "swap" });
-const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin", "cyrillic"], display: "swap" });
+const unbounded = Unbounded({ variable: "--font-unbounded", subsets: ["latin", "cyrillic"], weight: ["500", "700"], display: "swap", preload: false });
+const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin", "cyrillic"], display: "optional" });
 const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin", "cyrillic"], weight: ["400", "600"], display: "swap", preload: false });
 
 export const metadata: Metadata = {

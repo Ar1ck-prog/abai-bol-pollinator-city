@@ -2,7 +2,7 @@ import "server-only";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { MapBoot } from "./boot";
-import { SEASON } from "./species";
+import { SEASON, TREE_SPECIES } from "./species";
 import {
   toLL as llOf, computeCells, computeCorridors, computeDistrict, computeRecommendations, forageCoverage,
   heatClass, hungriestMonth, parseCells, parseTrees, plantingsForRec, type Meta,
@@ -117,5 +117,60 @@ export function getHeatGeoJSON() {
       props.fm = fm + ",";
       return { type: "Feature", id: i, properties: props, geometry: { type: "Polygon", coordinates: [ring(c.x, c.y)] } };
     }),
+  };
+}
+
+// ---------- облёт дрона на главной ----------
+
+const TREE_VALUE: Record<string, number> = Object.fromEntries(Object.entries(TREE_SPECIES).map(([k, v]) => [k, v.value]));
+
+export interface HeroData {
+  w: number;
+  h: number;
+  park: string;
+  /** SVG-пути (в координатах окна): парки, дороги, здания */
+  parks: string;
+  roads: string;
+  bld: string;
+  trees: [number, number, number][]; // x, y, ценность
+  cells: [number, number, number][]; // x, y, класс корма в августе
+  cell: number;
+  recs: [number, number][];
+}
+
+/** Оставляет подпути SVG, задевающие окно, и сдвигает их в координаты окна. */
+function clipPath(d: string, x0: number, y0: number, w: number, h: number, pad = 30) {
+  const out: string[] = [];
+  for (const sub of d.split("M").filter(Boolean)) {
+    const nums = sub.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+    let hit = false;
+    for (let i = 0; i + 1 < nums.length; i += 2) {
+      const x = nums[i], y = nums[i + 1];
+      if (x >= x0 - pad && x <= x0 + w + pad && y >= y0 - pad && y <= y0 + h + pad) { hit = true; break; }
+    }
+    if (!hit) continue;
+    let k = 0;
+    out.push("M" + sub.replace(/-?\d+(?:\.\d+)?/g, (n) => String(Math.round(Number(n) - (k++ % 2 === 0 ? x0 : y0)))));
+  }
+  return out.join("");
+}
+
+export function getHeroData(): HeroData {
+  const raw = JSON.parse(readFileSync(path.join(process.cwd(), "data", "raw", "almaty.json"), "utf8"));
+  const { cells, stats, trees, recs } = getDistrict();
+  const S = raw.scale as number; // м на пиксель прототипа
+  const park = (raw.parks as { n: string; a: number; cx: number; cy: number }[]).slice().sort((a, b) => b.a - a.a).find((p) => /панфилов/i.test(p.n))!;
+  const W = 560, H = 400;
+  const x0 = Math.max(0, Math.min(raw.W - W, park.cx - W / 2)), y0 = Math.max(0, Math.min(raw.H - H, park.cy - H / 2));
+  const inWin = (x: number, y: number, m = 0) => x >= x0 - m && x <= x0 + W + m && y >= y0 - m && y <= y0 + H + m;
+  return {
+    w: W, h: H, park: park.n,
+    parks: clipPath(raw.parksAll + raw.green, x0, y0, W, H),
+    roads: clipPath(raw.roads.major + raw.roads.minor, x0, y0, W, H),
+    bld: clipPath(raw.bld, x0, y0, W, H),
+    trees: trees.filter((t) => inWin(t.x / S, t.y / S)).map((t) => [Math.round(t.x / S - x0), Math.round(t.y / S - y0), TREE_VALUE[t.s] ?? 0]),
+    cells: cells.filter((c) => !c.wet && inWin(c.cx / S, c.cy / S, 40)).map((c) => [Math.round(c.x / S - x0), Math.round(c.y / S - y0), heatClass(stats[c.i].f[8])]),
+    cell: raw.CS as number,
+    recs: recs.filter((r) => inWin(r.x / S, r.y / S)).map((r) => [Math.round(r.x / S - x0), Math.round(r.y / S - y0)]),
   };
 }

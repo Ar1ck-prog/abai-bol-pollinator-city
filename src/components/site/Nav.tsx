@@ -5,15 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { IconClose, IconHome, IconLeaf, IconMap, IconMenu, IconMoon, IconScan, IconSun, IconUser, Logo } from "../icons";
 
-export const NAV = [
-  { href: "/map", label: "Карта" },
-  { href: "/plants", label: "Растения" },
-  { href: "/how", label: "Как работает" },
-  { href: "/scan", label: "Скан" },
-  { href: "/report", label: "Отчёт" },
-  { href: "/me", label: "Кабинет" },
-  { href: "/about", label: "О проекте" },
-];
+import { NAV } from "./nav-items";
 
 const TABS = [
   { href: "/", label: "Главная", Icon: IconHome },

@@ -1,15 +1,10 @@
-"use client";
-
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { Logo } from "../icons";
-import { NAV } from "./Nav";
+import { NAV } from "./nav-items";
 
 export function Footer() {
-  const path = usePathname();
-  if (path.startsWith("/map")) return null;
   return (
-    <footer className="no-print mt-24 border-t border-line pb-24 lg:pb-10">
+    <footer className="site-footer no-print mt-24 border-t border-line pb-24 lg:pb-10">
       <div className="wrap-page grid gap-8 pt-10 sm:grid-cols-[1fr_2fr]">
         <div>
           <div className="flex items-center gap-2 font-display font-bold"><Logo size={24} />Pollinator City</div>

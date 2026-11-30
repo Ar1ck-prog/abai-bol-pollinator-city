@@ -200,6 +200,9 @@ h3 {
   }
 }
 
+/* на полноэкранной карте подвал не нужен */
+body:has(#map-root) .site-footer { display: none; }
+
 /* Скан фото: луч и рамки ИИ (только transform и opacity) */
 .scan-beam {
   position: absolute;
@@ -230,6 +233,29 @@ h3 {
 @keyframes box-in {
   to { opacity: 1; transform: none; }
 }
+
+/* Появление секций при прокрутке: только opacity и transform, без JS */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal {
+      animation: reveal-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+  }
+}
+@keyframes reveal-in {
+  from { opacity: 0; transform: translateY(18px); }
+}
+
+/* История «как работает»: анимации идут только в активной сцене */
+.story-scene:not(.is-active) *,
+.story-scene:not(.is-active) *::after { animation-play-state: paused !important; }
+.story-flow { animation: flow-pulse 1.6s ease-in-out infinite; }
+@keyframes flow-pulse { 50% { opacity: 0.35; } }
+.story-bar { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0); }
+.is-active .story-bar { animation: bar-up 0.9s cubic-bezier(0.3, 1.3, 0.5, 1) forwards; }
+@keyframes bar-up { to { transform: scaleY(1); } }
 
 /* Переходы между страницами (View Transitions, где поддерживаются) */
 ::view-transition-old(root),

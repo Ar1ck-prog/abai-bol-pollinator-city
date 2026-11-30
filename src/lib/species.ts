@@ -172,3 +172,13 @@ export function monthsText(ms: readonly number[]): string {
   }
   return out.join(", ");
 }
+
+/** «в сентябре и октябре», «с июля по октябрь» — для текста. */
+export function monthsInText(ms: readonly number[]): string {
+  const a = [...ms].sort((x, y) => x - y);
+  if (!a.length) return "";
+  if (a.length === 1) return `в ${MONTH_IN[a[0]]}`;
+  const cont = a.every((m, i) => i === 0 || m === a[i - 1] + 1);
+  if (cont && a.length > 2) return `с ${MONTH_FULL[a[0]].replace(/ь$/, "я").replace(/й$/, "я").replace(/т$/, "та")} по ${MONTH_FULL[a[a.length - 1]]}`;
+  return "в " + a.map((m) => MONTH_IN[m]).join(", ").replace(/, ([^,]+)$/, " и $1");
+}
