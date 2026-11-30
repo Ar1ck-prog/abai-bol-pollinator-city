@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // API-роуты читают слои района из public/data через fs: включаем их в бандл функции
+  outputFileTracingIncludes: { "/api/**": ["./public/data/*.json", "./public/data/*.geojson"] },
   images: {
     formats: ["image/avif", "image/webp"],
     deviceSizes: [360, 480, 640, 828, 1080, 1280, 1920],
