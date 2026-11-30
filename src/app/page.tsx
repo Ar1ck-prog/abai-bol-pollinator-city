@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { BeforeAfter, Counter, Reveal } from "@/components/home/Bits";
-import { FlyoverLazy } from "@/components/home/FlyoverLazy";
 import { Story } from "@/components/home/Story";
-import { IconArrow, IconDoc, IconMap, IconScan } from "@/components/icons";
+import { IconArrow, IconDoc, IconMap } from "@/components/icons";
+import { CityIntro } from "@/components/intro/CityIntro";
+import { PlantHere } from "@/components/intro/PlantHere";
 import { ButtonLink, Simulated } from "@/components/ui";
 import { getDistrict, getSummary } from "@/lib/data.server";
 import { MONTH_IN, monthsInText, monthsText } from "@/lib/species";
@@ -12,21 +13,11 @@ export default function Home() {
   const { recs } = getDistrict();
   return (
     <>
-      {/* 1. Облёт */}
-      <section className="wrap-page grid items-center gap-8 pb-16 pt-8 sm:pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-12 lg:pb-24">
-        <div>
-          <p className="font-mono text-xs text-muted">Abai Bol Hackathon 2026, кейс 3, Алматы</p>
-          <h1 className="mt-3 text-[clamp(2.25rem,7vw,4.25rem)] font-bold leading-[1.02]">Город зелёный, но голодный для пчёл</h1>
-          <p className="mt-5 max-w-[56ch] text-lg text-muted">
-            Дрон, машина с камерой, уличные панорамы и жители присылают снимки. ИИ распознаёт каждое дерево, сверяет цветение с сезоном и показывает, где и что посадить, чтобы корм для опылителей был с марта по октябрь.
-          </p>
-          <div className="mt-7 flex flex-wrap gap-3">
-            <ButtonLink href="/map" variant="pollen" size="lg"><IconMap size={20} />Открыть карту района</ButtonLink>
-            <ButtonLink href="/scan" size="lg"><IconScan size={20} />Проверить фото улицы</ButtonLink>
-          </div>
-        </div>
-        <FlyoverLazy park="Парк имени 28 гвардейцев-панфиловцев" />
-      </section>
+      {/* 1. Сезон глазами пчелы: сцена по прокрутке */}
+      <CityIntro />
+
+      {/* 1б. Посадите сами */}
+      <PlantHere />
 
       {/* 2. Проблема и цифры */}
       <section aria-labelledby="problem-h" className="border-y border-line bg-surface py-16 lg:py-24">
