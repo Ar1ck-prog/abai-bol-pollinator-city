@@ -261,7 +261,7 @@ export function computeRecommendations(meta: Meta, cells: Cell[], stats: CellSta
     }
     const st = k.c.street >= 0 ? meta.names[k.c.street] ?? "" : "";
     const parkName = k.c.park >= 0 ? meta.parks[k.c.park]?.n : undefined;
-    const place = parkName ? `в парке: ${parkName}` : k.c.road < 14 && st ? `вдоль улицы: ${st}` : st ? `во дворе у: ${st}` : "во дворе";
+    const place = parkName ? `в парке «${parkName}»` : placeOn(st, k.c.road < 14);
     recs.push({
       index: recs.length + 1, cell: k.c.i, x: k.c.cx, y: k.c.cy,
       gaps: k.gaps, closed: k.gaps.filter((m) => !left.has(m)), plants: chosen,
@@ -270,6 +270,17 @@ export function computeRecommendations(meta: Meta, cells: Cell[], stats: CellSta
     });
   }
   return recs;
+}
+
+/** «вдоль улицы Толе би», «во дворе на проспекте Достык»; для прочих названий без склонения. */
+function placeOn(st: string, alongStreet: boolean): string {
+  if (!st) return "во дворе";
+  const m = st.match(/^(улица|проспект|переулок|бульвар) (.+)$/);
+  if (!m) return alongStreet ? `вдоль: ${st}` : `во дворе: ${st}`;
+  const [, kind, name] = m;
+  const gen: Record<string, string> = { улица: "улицы", проспект: "проспекта", переулок: "переулка", бульвар: "бульвара" };
+  const loc: Record<string, string> = { улица: "улице", проспект: "проспекте", переулок: "переулке", бульвар: "бульваре" };
+  return alongStreet ? `вдоль ${gen[kind]} ${name}` : `во дворе на ${loc[kind]} ${name}`;
 }
 
 /** Посадки, которые даёт рекомендация (по одной точке на растение, рядом с центром ячейки). */

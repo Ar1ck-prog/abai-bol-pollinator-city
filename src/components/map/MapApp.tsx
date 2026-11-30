@@ -267,16 +267,13 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
 
   return (
     <div id="map-root" className="fixed inset-0 overflow-hidden bg-sunken" style={{ ["--sheet-h" as string]: "88dvh" }}>
-      <div className="absolute inset-0" role="region" aria-label="Карта центра Алматы: корм для пчёл по ячейкам, деревья и рекомендации">
-        <div ref={boxRef} className="h-full w-full" />
-      </div>
       {!ready && !error && (
-        <div className="pointer-events-none absolute inset-0 grid place-items-center">
+        <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
           <p className="rounded-full bg-surface px-4 py-2 text-sm text-muted shadow-float" role="status">Загружаю карту района…</p>
         </div>
       )}
       {error && (
-        <div className="absolute inset-0 grid place-items-center p-6">
+        <div className="absolute inset-0 z-30 grid place-items-center p-6">
           <div className="max-w-sm rounded-lg border border-line bg-surface p-5 text-center shadow-float" role="alert">
             <p>{error}</p>
             <button type="button" className="mt-3 rounded-md bg-ink px-4 py-2 font-semibold text-bg" onClick={() => window.location.reload()}>Обновить страницу</button>
@@ -298,7 +295,7 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
               <legend className="sr-only">Слои карты</legend>
               <div className="grid gap-1">
                 {LAYER_LIST.map((l) => (
-                  <label key={l.key} className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm hover:bg-sunken has-[:checked]:font-semibold">
+                  <label key={l.key} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm hover:bg-sunken has-[:checked]:font-semibold">
                     <input type="checkbox" className="size-4 accent-[var(--violet)]" checked={layers.has(l.key)} onChange={() => toggleLayer(l.key)} />
                     {l.label}
                   </label>
@@ -325,9 +322,9 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
 
       {/* масштаб (для мыши и клавиатуры; на телефоне есть щипок) */}
       <div className="absolute right-3 top-[76px] z-10 hidden flex-col gap-1 sm:flex lg:right-[404px]">
-        <button type="button" onClick={() => ctrlRef.current?.zoomBy(0.8)} aria-label="Приблизить" className="grid size-10 place-items-center rounded-md border border-line bg-surface shadow-float hover:border-ink"><IconPlus size={18} /></button>
-        <button type="button" onClick={() => ctrlRef.current?.zoomBy(-0.8)} aria-label="Отдалить" className="grid size-10 place-items-center rounded-md border border-line bg-surface shadow-float hover:border-ink"><IconMinus size={18} /></button>
-        <button type="button" onClick={() => ctrlRef.current?.fitDistrict()} aria-label="Показать весь район" className="grid size-10 place-items-center rounded-md border border-line bg-surface shadow-float hover:border-ink"><IconExpand size={18} /></button>
+        <button type="button" onClick={() => ctrlRef.current?.zoomBy(0.8)} aria-label="Приблизить" className="grid size-11 place-items-center rounded-md border border-line bg-surface shadow-float hover:border-ink"><IconPlus size={18} /></button>
+        <button type="button" onClick={() => ctrlRef.current?.zoomBy(-0.8)} aria-label="Отдалить" className="grid size-11 place-items-center rounded-md border border-line bg-surface shadow-float hover:border-ink"><IconMinus size={18} /></button>
+        <button type="button" onClick={() => ctrlRef.current?.fitDistrict()} aria-label="Показать весь район" className="grid size-11 place-items-center rounded-md border border-line bg-surface shadow-float hover:border-ink"><IconExpand size={18} /></button>
       </div>
 
       {/* подсказки и тосты */}
@@ -357,7 +354,15 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
         </div>
         <div role="tablist" aria-label="Разделы панели" className="flex shrink-0 gap-1 border-b border-line px-3 lg:pt-3">
           {tabs.map(([k, l]) => (
-            <button key={k} role="tab" type="button" id={`tab-${k}`} aria-selected={tab === k} aria-controls={`panel-${k}`}
+            <button key={k} role="tab" type="button" id={`tab-${k}`} aria-selected={tab === k} aria-controls={tab === k ? `panel-${k}` : undefined} tabIndex={tab === k ? 0 : -1}
+              onKeyDown={(e) => {
+                const i = tabs.findIndex(([t]) => t === k), d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+                if (!d) return;
+                e.preventDefault();
+                const n = tabs[(i + d + tabs.length) % tabs.length][0];
+                setTab(n);
+                document.getElementById(`tab-${n}`)?.focus();
+              }}
               onClick={() => { setTab(k); if (snap === "peek") setSnap("half"); }}
               className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-semibold ${tab === k ? "border-pollen text-ink" : "border-transparent text-muted hover:text-ink"}`}>
               {l}{k === "sim" && plantings.length ? <span className="ml-1.5 rounded-full bg-violet px-1.5 font-mono text-[0.6875rem] text-on-violet">{plantings.length}</span> : null}
@@ -391,6 +396,10 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
           )}
         </div>
       </section>
+      {/* сама карта в DOM последней: Tab сначала проходит поиск, инструменты и панель */}
+      <div className="absolute inset-0 z-0" role="region" aria-label="Карта центра Алматы: корм для пчёл по ячейкам, деревья и рекомендации" id="map-canvas-region">
+        <div ref={boxRef} className="h-full w-full" />
+      </div>
       <KeyEsc onEsc={() => { setPlacing(false); setLayersOpen(false); }} />
     </div>
   );

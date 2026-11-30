@@ -178,10 +178,8 @@ h3 {
 
 @utility eyebrow {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
-  line-height: 1rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
   color: var(--pollen-ink);
 }
 @utility tabular {

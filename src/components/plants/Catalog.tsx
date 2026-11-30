@@ -8,7 +8,7 @@ import { DROUGHT_LABEL, KIND_LABEL, MONTH_FULL, PLANTS, SEASON, type Drought, ty
 
 const KINDS: (PlantKind | "all")[] = ["all", "tree", "bed", "lawn"];
 const chip = (on: boolean) =>
-  `min-h-10 rounded-full border px-3.5 text-sm font-semibold transition-colors ${on ? "border-violet bg-violet-soft text-ink" : "border-line bg-surface text-muted hover:border-muted hover:text-ink"}`;
+  `min-h-11 rounded-full border px-3.5 text-sm font-semibold transition-colors ${on ? "border-violet bg-violet-soft text-ink" : "border-line bg-surface text-muted hover:border-muted hover:text-ink"}`;
 
 /** Каталог медоносов с фильтрами. gaps: пустые месяцы района, их закрывают посадки. */
 export function Catalog({ gaps }: { gaps: number[] }) {
@@ -35,14 +35,14 @@ export function Catalog({ gaps }: { gaps: number[] }) {
           <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8">
             {SEASON.map((m) => (
               <button key={m} type="button" aria-pressed={month === m} onClick={() => setMonth(month === m ? null : m)}
-                className={`min-h-10 rounded-md border font-mono text-sm ${month === m ? "border-violet bg-violet-soft text-ink" : gaps.includes(m) ? "border-hungry-soft bg-hungry-soft text-hungry-ink" : "border-line text-muted hover:text-ink"}`}>
+                className={`min-h-11 rounded-md border font-mono text-sm ${month === m ? "border-violet bg-violet-soft text-ink" : gaps.includes(m) ? "border-hungry-soft bg-hungry-soft text-hungry-ink" : "border-line text-muted hover:text-ink"}`}>
                 <span className="sr-only">{MONTH_FULL[m]}</span><span aria-hidden>{MONTH_FULL[m].slice(0, 3)}</span>{gaps.includes(m) && <span className="sr-only"> (кормовой разрыв)</span>}
               </button>
             ))}
           </div>
         </fieldset>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm font-semibold">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-semibold">
             <input type="checkbox" checked={dry} onChange={(e) => setDry(e.target.checked)} className="size-4 accent-[var(--violet)]" />
             Только засухоустойчивые
           </label>

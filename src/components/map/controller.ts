@@ -137,6 +137,7 @@ export class MapController {
       fadeDuration: 0,
     });
     this.map.touchZoomRotate.disableRotation(); // щипок масштабирует, но не крутит
+    this.map.getCanvas().setAttribute("aria-label", opts.passive ? "Карта для сравнения месяцев" : "Карта: перетаскивание сдвигает, плюс и минус масштабируют, стрелки двигают карту");
     this.map.setStyle(isDark() ? STYLE.dark : STYLE.light, { transformStyle: pruneStyle as never });
     this.map.on("style.load", () => { if (this.map.getSource("openmaptiles")) this.addOverlay(); });
     this.map.on("error", (e) => { if (String(e.error?.message ?? "").includes("Failed to fetch")) this.opts.onError("Подложка карты не загрузилась. Проверьте интернет: данные района уже на месте."); });
