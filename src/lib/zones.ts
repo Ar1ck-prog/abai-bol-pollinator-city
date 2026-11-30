@@ -1,7 +1,7 @@
 // Сетка H3 по району и оценка каждой ячейки для опылителей.
 import { cellToBoundary, cellToLatLng, latLngToCell } from "h3-js";
-import cellsRaw from "../data/cells.json";
-import seedRaw from "../data/seed-trees.json";
+import cellsRaw from "../../data/cells.json";
+import seedRaw from "../../data/seed-trees.json";
 import { distM, H3_RES } from "./area";
 import { getPlant, MONTHS_IN, monthsText, SEASON } from "./plants";
 import type { Zone } from "./types";

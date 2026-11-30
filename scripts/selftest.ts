@@ -1,12 +1,12 @@
 // Быстрые проверки логики без внешних сервисов: npm test
 import assert from "node:assert/strict";
 import { cellToLatLng } from "h3-js";
-import { almatyMonth, sniffImage } from "../lib/ingest";
-import { PLANTS, monthsText } from "../lib/plants";
-import { checkDuplicate, pointsFor, RULES } from "../lib/points";
-import { recommend } from "../lib/recommend";
-import { clean } from "../lib/vision";
-import { cellIds, computeZones, statsFor, FULL_FOOD } from "../lib/zones";
+import { almatyMonth, sniffImage } from "../src/lib/ingest";
+import { PLANTS, monthsText } from "../src/lib/plants";
+import { checkDuplicate, pointsFor, RULES } from "../src/lib/points";
+import { recommend } from "../src/lib/recommend";
+import { clean } from "../src/lib/vision";
+import { cellIds, computeZones, statsFor, FULL_FOOD } from "../src/lib/zones";
 
 let n = 0;
 const test = (name: string, fn: () => void) => { fn(); n++; console.log("ok  ", name); };

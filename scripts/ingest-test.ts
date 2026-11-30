@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- фейковый клиент Supabase повторяет его нетипизированный цепочечный API */
 // Прогон всего пути фото (ingestPhoto) на фейковой базе в памяти, без Supabase и Gemini.
 // npm run test:ingest
 import assert from "node:assert/strict";
@@ -5,8 +6,8 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 
 process.env.VISION_MOCK = "1";
-import { ingestPhoto } from "../lib/ingest";
-import { setAdminForTests } from "../lib/supabase";
+import { ingestPhoto } from "../src/lib/ingest";
+import { setAdminForTests } from "../src/lib/supabase";
 
 type Row = Record<string, any>;
 const T: Record<string, Row[]> = { photos: [], detections: [], profiles: [], point_events: [] };

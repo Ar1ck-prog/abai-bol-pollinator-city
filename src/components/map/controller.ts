@@ -1,0 +1,556 @@
+// Императивная часть карты. Модуль грузится через dynamic import только на /map,
+// поэтому MapLibre (и тем более deck.gl) не попадает в бандл других страниц.
+import * as maplibregl from "maplibre-gl";
+import type { ExpressionSpecification, GeoJSONSource, Map as MLMap } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import "./map.css";
+import { heatClass, toLL, type CellStats, type Corridors, type Planting, type Recommendation } from "@/lib/model";
+import { PLANT_BY_ID, SPECIES_KEYS, TREE_SPECIES, monthsText, seasonOf } from "@/lib/species";
+import type { MapBoot } from "@/lib/boot";
+import type { DistrictData } from "@/lib/district.client";
+import { loadLayer } from "@/lib/district.client";
+
+maplibregl.setWorkerUrl(`/vendor/maplibre-gl-worker-${maplibregl.getVersion()}.mjs`);
+
+export type LayerKey = "heat" | "trees" | "drone" | "car" | "pano" | "citizen" | "recs" | "corridors";
+export type Selection =
+  | { kind: "tree"; id: number; lngLat: [number, number]; props: { s: string; c: number; src: number; cf: number; st: number; pk: number } }
+  | { kind: "cell"; id: number }
+  | { kind: "rec"; id: number }
+  | { kind: "car" | "pano"; id: number; props: { n: number; g: number; f: number } }
+  | { kind: "planting"; id: string }
+  | { kind: "drone" }
+  | null;
+
+export interface ControllerOptions {
+  month: number;
+  onSelect: (s: Selection) => void;
+  onMapClick: (lngLat: [number, number]) => void;
+  onWheelHint: () => void;
+  onError: (msg: string) => void;
+  onReady: () => void;
+  /** Вторая карта для сравнения месяцев: без ввода и маркеров, камера синхронизируется снаружи. */
+  passive?: boolean;
+}
+
+const STYLE = { light: "https://tiles.openfreemap.org/styles/liberty", dark: "https://tiles.openfreemap.org/styles/dark" };
+
+// Слои подложки, которые не нужны продукту: значки POI, щиты трасс, аэропорты, границы,
+// штриховка путей. Убираем их до разбора стиля: меньше работы и в воркере, и на главном потоке.
+const PRUNE = /^(poi|highway-shield|road_shield|airport|aeroway|natural_earth|boundary|label_country|label_state|road_one_way|road_area_pattern|landuse_track|landcover_ice|building-3d)|hatching$/;
+type StyleJSON = { layers: { id: string; source?: string }[]; sources: Record<string, unknown> };
+const pruneStyle = (_prev: unknown, next: StyleJSON) => {
+  const layers = next.layers.filter((l) => !PRUNE.test(l.id));
+  const used = new Set(layers.map((l) => l.source).filter(Boolean));
+  const sources = Object.fromEntries(Object.entries(next.sources).filter(([k]) => used.has(k)));
+  return { ...next, layers, sources } as never;
+};
+const EMPTY_STYLE = { version: 8 as const, sources: {}, layers: [] };
+
+const isDark = () => {
+  const t = document.documentElement.dataset.theme;
+  return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+};
+const token = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+/** Отступы под панель, шкалу сезона и шторку, чтобы район не прятался под ними. */
+const fitPadding = () => window.innerWidth >= 1024
+  ? { top: 72, right: 404, bottom: 150, left: 24 }
+  : { top: 68, right: 12, bottom: 190, left: 12 };
+const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function hexA(hex: string, a: number) {
+  const h = hex.replace("#", "");
+  const v = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+  const n = parseInt(v, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+// Свойства дерева считаются выражениями стиля по ключу вида: файл деревьев
+// уходит в MapLibre по URL и парсится в воркере, главный поток его не трогает.
+const byKind = <T,>(f: (k: string) => T, fallback: T) =>
+  ["match", ["get", "s"], ...SPECIES_KEYS.flatMap((k) => [k, f(k)]), fallback] as unknown as ExpressionSpecification;
+const V = byKind((k) => TREE_SPECIES[k].value, 0);
+const CONIFER = byKind((k) => (TREE_SPECIES[k].conifer ? 1 : 0), 0);
+const bloomsIn = (m: number) => byKind((k) => TREE_SPECIES[k].bloom.includes(m as never), false);
+const CITIZEN: ExpressionSpecification = [">=", ["%", ["get", "src"], 16], 8];
+
+/** Штриховка для голодных ячеек: второй признак кроме цвета (дальтонизм). */
+function hatchImage(color: string) {
+  const s = 12, c = document.createElement("canvas");
+  c.width = c.height = s * 2;
+  const g = c.getContext("2d")!;
+  g.scale(2, 2);
+  g.strokeStyle = color;
+  g.lineWidth = 1.2;
+  g.beginPath();
+  for (let k = -s; k <= s * 2; k += 4) { g.moveTo(k, s); g.lineTo(k + s, 0); }
+  g.stroke();
+  return g.getImageData(0, 0, s * 2, s * 2);
+}
+
+export class MapController {
+  map: MLMap;
+  private boot: MapBoot;
+  private model: DistrictData | null = null;
+  private opts: ControllerOptions;
+  private month: number;
+  private stats: CellStats[] | null = null;
+  private active: "a" | "b" = "a";
+  private layers = new Set<LayerKey>(["heat", "trees", "drone", "citizen", "recs", "corridors"]);
+  private recMarkers: maplibregl.Marker[] = [];
+  private plantMarkers = new Map<string, maplibregl.Marker>();
+  private recs: Recommendation[] = [];
+  private plantings: Planting[] = [];
+  private grown = new Set<string>();
+  private corridors: Corridors["links"] = [];
+  private sel: Selection = null;
+  private placing = false;
+  private wheelOn = false;
+  private deck: { destroy: () => void; update: (month: number, plantings: Planting[]) => void } | null = null;
+  private is3D = false;
+  private destroyed = false;
+  private cleanup: (() => void)[] = [];
+
+  constructor(container: HTMLElement, boot: MapBoot, opts: ControllerOptions) {
+    this.boot = boot;
+    this.opts = opts;
+    this.month = opts.month;
+    const [w, s, e, n] = boot.meta.bbox;
+    const pad = 0.012;
+    this.map = new maplibregl.Map({
+      container,
+      style: EMPTY_STYLE,
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+      bounds: [[w, s], [e, n]],
+      fitBoundsOptions: { padding: fitPadding() },
+      maxBounds: [[w - pad * 2, s - pad], [e + pad * 2, n + pad]],
+      minZoom: 11.5,
+      maxZoom: 19,
+      maxPitch: 65,
+      scrollZoom: false, // колесо не перехватывает прокрутку: только Ctrl/⌘ или после клика по карте
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+      cooperativeGestures: false,
+      interactive: !opts.passive,
+      attributionControl: opts.passive ? false : { compact: true },
+      fadeDuration: 0,
+    });
+    this.map.touchZoomRotate.disableRotation(); // щипок масштабирует, но не крутит
+    this.map.getCanvas().setAttribute("aria-label", opts.passive ? "Карта для сравнения месяцев" : "Карта: перетаскивание сдвигает, плюс и минус масштабируют, стрелки двигают карту");
+    this.map.setStyle(isDark() ? STYLE.dark : STYLE.light, { transformStyle: pruneStyle as never });
+    this.map.on("style.load", () => { if (this.map.getSource("openmaptiles")) this.addOverlay(); });
+    this.map.on("error", (e) => { if (String(e.error?.message ?? "").includes("Failed to fetch")) this.opts.onError("Подложка карты не загрузилась. Проверьте интернет: данные района уже на месте."); });
+    if (!opts.passive) this.bindInput(container);
+    const onTheme = () => this.applyTheme();
+    window.addEventListener("pc-theme", onTheme);
+    const mq = matchMedia("(prefers-color-scheme: dark)");
+    mq.addEventListener("change", onTheme);
+    this.cleanup.push(() => { window.removeEventListener("pc-theme", onTheme); mq.removeEventListener("change", onTheme); });
+  }
+
+  // ---------- ввод ----------
+  private bindInput(container: HTMLElement) {
+    const map = this.map;
+    const enable = () => { if (!this.wheelOn) { this.wheelOn = true; map.scrollZoom.enable(); } };
+    const disable = () => { if (this.wheelOn) { this.wheelOn = false; map.scrollZoom.disable(); } };
+    let clicked = false;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Control" || e.key === "Meta") { if (e.type === "keydown") enable(); else if (!clicked) disable(); }
+      if (e.key === "Escape") { clicked = false; disable(); }
+    };
+    const onWheel = (e: WheelEvent) => { if (!this.wheelOn && !e.ctrlKey && !e.metaKey) this.opts.onWheelHint(); };
+    const onDown = (e: PointerEvent) => { if (e.pointerType === "mouse") { clicked = true; enable(); } };
+    const onLeave = () => { clicked = false; disable(); };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKey);
+    container.addEventListener("wheel", onWheel, { passive: true });
+    container.addEventListener("pointerdown", onDown);
+    container.addEventListener("mouseleave", onLeave);
+    this.cleanup.push(() => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+      container.removeEventListener("wheel", onWheel);
+      container.removeEventListener("pointerdown", onDown);
+      container.removeEventListener("mouseleave", onLeave);
+    });
+
+    map.on("click", (e) => {
+      if (this.placing) { this.opts.onMapClick([e.lngLat.lng, e.lngLat.lat]); return; }
+      const box: [maplibregl.PointLike, maplibregl.PointLike] = [[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]];
+      const ids = ["citizen", "trees", "car", "pano"].filter((l) => map.getLayer(l));
+      const f = map.queryRenderedFeatures(box, { layers: ids })[0];
+      if (f) {
+        const id = Number(f.id ?? f.properties?.id);
+        if (f.layer.id === "trees" || f.layer.id === "citizen") {
+          const g = f.geometry as GeoJSON.Point;
+          return this.opts.onSelect({ kind: "tree", id, lngLat: g.coordinates as [number, number], props: f.properties as never });
+        }
+        if (f.layer.id === "car" || f.layer.id === "pano") return this.opts.onSelect({ kind: f.layer.id, id, props: f.properties as never });
+      }
+      const cell = this.cellAt(e.lngLat.lng, e.lngLat.lat);
+      this.opts.onSelect(cell >= 0 ? { kind: "cell", id: cell } : null);
+    });
+    for (const l of ["trees", "citizen", "car", "pano"]) {
+      map.on("mouseenter", l, () => { if (!this.placing) map.getCanvas().style.cursor = "pointer"; });
+      map.on("mouseleave", l, () => { map.getCanvas().style.cursor = this.placing ? "crosshair" : ""; });
+    }
+  }
+
+  cellAt(lng: number, lat: number) {
+    const { meta } = this.boot;
+    const x = (lng - meta.origin[0]) * meta.mPerDeg[0], y = (meta.origin[1] - lat) * meta.mPerDeg[1];
+    const cx = Math.floor(x / meta.cellM), cy = Math.floor(y / meta.cellM);
+    if (cx < 0 || cy < 0 || cx >= meta.cols || cy >= meta.rows) return -1;
+    return cy * meta.cols + cx;
+  }
+
+  // ---------- слои ----------
+  private cellsFC() {
+    if (!this.model || !this.stats) return "/data/heat.geojson";
+    const fc = this.model.cellsFC, stats = this.stats, cells = this.model.cells;
+    return {
+      ...fc,
+      features: fc.features.map((f, i) => {
+        const st = stats[i];
+        const props: Record<string, number> = { i };
+        for (let m = 1; m <= 12; m++) props[`h${m}`] = cells[i].wet ? -1 : heatClass(st.f[m]);
+        return { ...f, properties: props };
+      }),
+    } as GeoJSON.FeatureCollection;
+  }
+
+  private beforeId() {
+    const layers = this.map.getStyle().layers ?? [];
+    return layers.find((l) => l.type === "symbol" && (l.layout as Record<string, unknown> | undefined)?.["text-field"])?.id;
+  }
+
+  private heatColor(m: number): ExpressionSpecification {
+    const dark = isDark();
+    const a = dark ? [0.32, 0.4, 0.42, 0.5] : [0.3, 0.42, 0.38, 0.55];
+    return ["match", ["get", `h${m}`],
+      0, hexA(token("--heat-0"), a[0]), 1, hexA(token("--heat-1"), a[1]), 2, hexA(token("--heat-2"), a[2]), 3, hexA(token("--heat-3"), a[3]),
+      "rgba(0,0,0,0)"];
+  }
+
+  private addOverlay() {
+    const map = this.map, { meta } = this.boot;
+    const before = this.beforeId();
+    const dark = isDark();
+    // подложка: фон в цвет продукта, подписи по-русски
+    try { if (map.getLayer("background")) map.setPaintProperty("background", "background-color", token("--bg")); } catch {}
+    for (const l of map.getStyle().layers ?? []) {
+      // значки POI и остановок перебивают данные: прячем
+      if (l.type === "symbol" && /^(poi|transit|airport|highway-shield|road_shield)/.test(l.id)) { map.setLayoutProperty(l.id, "visibility", "none"); continue; }
+      if (l.type !== "symbol" || !(l.layout as Record<string, unknown> | undefined)?.["text-field"]) continue;
+      try { map.setLayoutProperty(l.id, "text-field", ["coalesce", ["get", "name:ru"], ["get", "name"]]); } catch {}
+    }
+
+    if (!map.hasImage("hatch")) map.addImage("hatch", hatchImage(dark ? "rgba(240,138,75,.9)" : "rgba(168,67,12,.75)"), { pixelRatio: 2 });
+    map.addSource("cells", { type: "geojson", data: this.cellsFC(), promoteId: "i" });
+    map.addSource("trees", { type: "geojson", data: "/data/trees.geojson" });
+    map.addSource("drone", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [meta.drone.poly] } } });
+    map.addSource("corr", { type: "geojson", data: this.corrFC() });
+    map.addSource("sel", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+
+    const tr = { duration: reduceMotion() ? 0 : 600, delay: 0 };
+    for (const k of ["a", "b"] as const) {
+      map.addLayer({ id: `heat-${k}`, type: "fill", source: "cells", paint: { "fill-color": this.heatColor(this.month), "fill-opacity": k === this.active ? 1 : 0, "fill-opacity-transition": tr, "fill-antialias": false } }, before);
+    }
+    map.addLayer({ id: "heat-hatch", type: "fill", source: "cells", filter: ["==", ["get", `h${this.month}`], 0], paint: { "fill-pattern": "hatch", "fill-opacity": 0.55 } }, before);
+    map.addLayer({ id: "drone-fill", type: "fill", source: "drone", paint: { "fill-color": token("--violet"), "fill-opacity": 0.06 } }, before);
+    map.addLayer({ id: "drone-line", type: "line", source: "drone", paint: { "line-color": token("--violet"), "line-width": 1.5, "line-dasharray": [3, 2] } }, before);
+    map.addLayer({
+      id: "trees", type: "circle", source: "trees",
+      paint: {
+        "circle-color": ["match", V, 0, token("--t0"), 1, token("--t1"), 2, token("--t2"), token("--t3")],
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, ["case", [">=", V, 2], 1.8, 1.3], 16, ["case", [">=", V, 2], 4, 3.2], 18.5, ["case", [">=", V, 2], 9, 7]],
+        "circle-stroke-color": token("--ink"),
+      },
+    }, before);
+    map.addLayer({
+      id: "citizen", type: "circle", source: "trees", filter: CITIZEN,
+      paint: {
+        "circle-color": token("--violet"), "circle-stroke-color": token("--surface"), "circle-stroke-width": 1.5,
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 1.6, 16, 3.6, 18, 7], "circle-translate": [0, -3],
+      },
+    }, before);
+    map.addLayer({ id: "corr-glow", type: "line", source: "corr", layout: { "line-cap": "round" }, paint: { "line-color": token("--violet"), "line-width": ["interpolate", ["linear"], ["zoom"], 13, 6, 17, 16], "line-opacity": 0.16, "line-blur": 3 } });
+    map.addLayer({ id: "corr", type: "line", source: "corr", layout: { "line-cap": "round" }, paint: { "line-color": token("--violet"), "line-width": ["interpolate", ["linear"], ["zoom"], 13, 1.8, 17, 3.5], "line-dasharray": ["case", ["==", ["get", "kind"], "zone"], ["literal", [1, 2]], ["literal", [3, 1.5]]] } });
+    map.addLayer({ id: "sel", type: "circle", source: "sel", paint: { "circle-radius": ["get", "r"], "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": token("--violet"), "circle-stroke-width": 2.5 } });
+    if (this.is3D) this.addBuildings();
+    this.applyMonth(true);
+    this.applyLayers();
+    this.applySelection();
+    this.renderRecs();
+    if (this.layers.has("car")) this.ensureExtra("car");
+    if (this.layers.has("pano")) this.ensureExtra("pano");
+    this.opts.onReady();
+  }
+
+  /** Объёмные здания нужны только в 3D: в 2D их не рисуем вовсе. */
+  private addBuildings() {
+    const map = this.map;
+    const dark = isDark();
+    if (!map.getLayer("building-3d") && map.getSource("openmaptiles")) {
+      map.addLayer({ id: "building-3d", type: "fill-extrusion", source: "openmaptiles", "source-layer": "building", minzoom: 14,
+        paint: { "fill-extrusion-color": dark ? "#26322c" : "#d9d3c6", "fill-extrusion-height": ["coalesce", ["get", "render_height"], 9], "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-opacity": 0.85 } }, this.beforeId());
+    }
+  }
+
+  private applyTheme() {
+    if (this.destroyed) return;
+    this.map.setStyle(isDark() ? STYLE.dark : STYLE.light, { transformStyle: pruneStyle as never });
+    // слои добавятся заново в style.load
+  }
+
+  // ---------- месяц ----------
+  setMonth(m: number) {
+    if (m === this.month) return;
+    this.month = m;
+    this.applyMonth(false);
+  }
+
+  private applyMonth(initial: boolean) {
+    const map = this.map, m = this.month;
+    if (!map.getLayer("heat-a")) return;
+    const winter = seasonOf(m) === "winter" || m === 11;
+    const showHeat = this.layers.has("heat") && !winter;
+    if (initial) {
+      map.setPaintProperty(`heat-${this.active}`, "fill-color", this.heatColor(m));
+    } else {
+      // перекраска кроссфейдом двух слоёв: меняются только opacity, плавно
+      const next = this.active === "a" ? "b" : "a";
+      map.setPaintProperty(`heat-${next}`, "fill-color", this.heatColor(m));
+      map.setPaintProperty(`heat-${next}`, "fill-opacity", showHeat ? 1 : 0);
+      map.setPaintProperty(`heat-${this.active}`, "fill-opacity", 0);
+      this.active = next;
+    }
+    if (initial) {
+      map.setPaintProperty("heat-a", "fill-opacity", this.active === "a" && showHeat ? 1 : 0);
+      map.setPaintProperty("heat-b", "fill-opacity", this.active === "b" && showHeat ? 1 : 0);
+    }
+    map.setFilter("heat-hatch", ["==", ["get", `h${m}`], 0]);
+    map.setLayoutProperty("heat-hatch", "visibility", showHeat ? "visible" : "none");
+    const on: ExpressionSpecification = ["all", [">=", V, 1], bloomsIn(m)];
+    const bare: ExpressionSpecification = winter ? ["==", CONIFER, 0] : ["boolean", false];
+    map.setPaintProperty("trees", "circle-opacity", ["case", bare, 0, on, 1, 0.42]);
+    map.setPaintProperty("trees", "circle-stroke-width", ["case", bare, 1, on, 0.9, 0]);
+    map.setPaintProperty("trees", "circle-stroke-color", ["case", bare, token("--t0"), token("--ink")]);
+    this.deck?.update(m, this.plantings);
+  }
+
+  /** Полная модель (деревья, сетка) пришла в фоне: нужна симулятору и 3D. */
+  attachModel(d: DistrictData) {
+    this.model = d;
+  }
+
+  /** Новые расчёты сетки (симулятор, посадки). null: вернуть базовую сетку со статики. */
+  setStats(stats: CellStats[] | null) {
+    if (stats === this.stats) return;
+    this.stats = stats;
+    (this.map.getSource("cells") as GeoJSONSource | undefined)?.setData(this.cellsFC());
+  }
+
+  // ---------- видимость слоёв ----------
+  setLayers(next: Set<LayerKey>) {
+    this.layers = new Set(next);
+    this.applyLayers();
+  }
+
+  private applyLayers() {
+    const map = this.map;
+    if (!map.getLayer("trees")) return;
+    const vis = (id: string, on: boolean) => map.getLayer(id) && map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+    vis("trees", this.layers.has("trees"));
+    vis("citizen", this.layers.has("citizen"));
+    vis("drone-fill", this.layers.has("drone"));
+    vis("drone-line", this.layers.has("drone"));
+    vis("corr", this.layers.has("corridors"));
+    vis("corr-glow", this.layers.has("corridors"));
+    vis("car", this.layers.has("car"));
+    vis("pano", this.layers.has("pano"));
+    this.applyMonth(true);
+    for (const k of ["car", "pano"] as const) if (this.layers.has(k)) this.ensureExtra(k);
+    this.recMarkers.forEach((mk) => { mk.getElement().hidden = !this.layers.has("recs"); });
+  }
+
+  private async ensureExtra(k: "car" | "pano") {
+    const map = this.map;
+    if (map.getSource(k)) return;
+    try {
+      const fc = await loadLayer(k);
+      if (this.destroyed || map.getSource(k) || !map.isStyleLoaded()) return;
+      map.addSource(k, { type: "geojson", data: fc });
+      map.addLayer(k === "car"
+        ? { id: "car", type: "circle", source: "car", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 1.2, 17, 3.5], "circle-color": token("--ink"), "circle-opacity": 0.55 } }
+        : { id: "pano", type: "circle", source: "pano", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 2, 17, 5], "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": token("--ink"), "circle-stroke-width": 1.2, "circle-stroke-opacity": 0.65 } },
+      "trees");
+      map.setLayoutProperty(k, "visibility", this.layers.has(k) ? "visible" : "none");
+    } catch {
+      this.opts.onError("Слой не загрузился. Попробуйте включить его ещё раз.");
+    }
+  }
+
+  // ---------- рекомендации и посадки (DOM-маркеры: их мало, зато доступны с клавиатуры) ----------
+  setRecs(recs: Recommendation[]) {
+    this.recs = recs;
+    this.renderRecs();
+  }
+
+  private renderRecs() {
+    if (this.opts.passive) return;
+    this.recMarkers.forEach((m) => m.remove());
+    this.recMarkers = this.recs.map((r) => {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "rec-pin";
+      el.setAttribute("aria-label", `Рекомендация ${r.index}: ${r.plants.map((p) => p.name).join(", ")}, ${r.short}`);
+      el.innerHTML = `<span class="rec-ring" aria-hidden="true"></span><span class="rec-ring rec-ring-2" aria-hidden="true"></span><b>${r.index}</b>`;
+      el.style.setProperty("--d", `${(r.index * 0.3) % 2.6}s`);
+      el.hidden = !this.layers.has("recs");
+      el.addEventListener("click", (e) => { e.stopPropagation(); this.opts.onSelect({ kind: "rec", id: r.index }); });
+      return new maplibregl.Marker({ element: el }).setLngLat(toLL(this.boot.meta, r.x, r.y)).addTo(this.map);
+    });
+  }
+
+  setPlantings(list: Planting[]) {
+    this.plantings = list;
+    if (this.opts.passive) return;
+    const keep = new Set(list.map((p) => p.id));
+    for (const [id, mk] of this.plantMarkers) if (!keep.has(id)) { mk.remove(); this.plantMarkers.delete(id); }
+    // точки одной рекомендации показываем одним ростком
+    const byHub = new Map<string, Planting[]>();
+    for (const p of list) {
+      const key = p.recIndex ? `rec-${p.recIndex}` : p.id;
+      (byHub.get(key) ?? byHub.set(key, []).get(key)!).push(p);
+    }
+    for (const [key, ps] of byHub) {
+      if (this.plantMarkers.has(key)) continue;
+      const p = ps[0];
+      const plants = ps.map((q) => PLANT_BY_ID[q.plantId]).filter(Boolean);
+      const months = [...new Set(plants.flatMap((q) => q.bloom))];
+      const tree = plants.some((q) => q.kind === "tree");
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = `grow-pin${this.grown.has(key) || reduceMotion() ? " grown" : ""}`;
+      el.setAttribute("aria-label", `Посадка: ${plants.map((q) => q.name).join(", ")}, цветёт ${monthsText(months)}`);
+      const rec = p.recIndex ? this.recs.find((r) => r.index === p.recIndex) : undefined;
+      el.innerHTML = growSVG(tree, rec ? rec.closed.length : months.length);
+      el.addEventListener("click", (e) => { e.stopPropagation(); this.opts.onSelect({ kind: "planting", id: p.id }); });
+      const [x, y] = rec ? [rec.x, rec.y] : [p.x, p.y];
+      const mk = new maplibregl.Marker({ element: el, anchor: "bottom", offset: p.recIndex ? [0, -14] : [0, 0] }).setLngLat(toLL(this.boot.meta, x, y)).addTo(this.map);
+      this.plantMarkers.set(key, mk);
+      this.grown.add(key);
+    }
+    for (const [id, mk] of this.plantMarkers) if (!byHub.has(id)) { mk.remove(); this.plantMarkers.delete(id); }
+    this.deck?.update(this.month, list);
+  }
+
+  setCorridors(links: Corridors["links"]) {
+    this.corridors = links;
+    (this.map.getSource("corr") as GeoJSONSource | undefined)?.setData(this.corrFC());
+  }
+
+  private corrFC(): GeoJSON.FeatureCollection {
+    const meta = this.boot.meta;
+    return {
+      type: "FeatureCollection",
+      features: this.corridors.map((l) => ({
+        type: "Feature", properties: { kind: l.kind, len: l.len },
+        geometry: { type: "LineString", coordinates: [toLL(meta, l.a[0], l.a[1]), toLL(meta, l.b[0], l.b[1])] },
+      })),
+    };
+  }
+
+  // ---------- выделение и камера ----------
+  setSelection(s: Selection) {
+    this.sel = s;
+    this.applySelection();
+  }
+
+  private applySelection() {
+    const src = this.map.getSource("sel") as GeoJSONSource | undefined;
+    if (!src) return;
+    const s = this.sel, meta = this.boot.meta;
+    let pt: [number, number] | null = null, r = 10;
+    if (s?.kind === "tree") pt = s.lngLat;
+    if (s?.kind === "cell") { pt = toLL(meta, ((s.id % meta.cols) + 0.5) * meta.cellM, (Math.floor(s.id / meta.cols) + 0.5) * meta.cellM); r = 22; }
+    this.recMarkers.forEach((m, i) => m.getElement().classList.toggle("is-active", s?.kind === "rec" && this.recs[i]?.index === s.id));
+    src.setData({ type: "FeatureCollection", features: pt ? [{ type: "Feature", properties: { r }, geometry: { type: "Point", coordinates: pt } }] : [] });
+  }
+
+  flyTo(lngLat: [number, number], zoom = 16.2) {
+    const pad = window.innerWidth >= 1024 ? { right: 400, left: 0, top: 40, bottom: 140 } : { bottom: window.innerHeight * 0.5, top: 60, left: 0, right: 0 };
+    this.map.flyTo({ center: lngLat, zoom, padding: pad, duration: reduceMotion() ? 0 : 1100, essential: true });
+  }
+
+  flyToXY(x: number, y: number, zoom?: number) {
+    this.flyTo(toLL(this.boot.meta, x, y), zoom);
+  }
+
+  fitDistrict() {
+    const [w, s, e, n] = this.boot.meta.bbox;
+    this.map.fitBounds([[w, s], [e, n]], { padding: fitPadding(), duration: reduceMotion() ? 0 : 800 });
+  }
+
+  zoomBy(d: number) {
+    this.map.easeTo({ zoom: this.map.getZoom() + d, duration: reduceMotion() ? 0 : 250 });
+  }
+
+  setPlacing(on: boolean) {
+    this.placing = on;
+    this.map.getCanvas().style.cursor = on ? "crosshair" : "";
+  }
+
+  // ---------- 3D (deck.gl грузится только по кнопке) ----------
+  async set3D(on: boolean): Promise<boolean> {
+    if (on === this.is3D) return true;
+    this.is3D = on;
+    const map = this.map;
+    map.dragRotate[on ? "enable" : "disable"]();
+    map.touchPitch[on ? "enable" : "disable"]();
+    if (!on) {
+      if (map.getLayer("building-3d")) map.removeLayer("building-3d");
+      this.deck?.destroy();
+      this.deck = null;
+      map.easeTo({ pitch: 0, bearing: 0, duration: reduceMotion() ? 0 : 800 });
+      return true;
+    }
+    try {
+      const { createDeck } = await import("./deck3d");
+      if (!this.is3D || this.destroyed || !this.model) return false;
+      this.addBuildings();
+      this.deck = createDeck(map, this.model, this.recs, () => this.layers);
+      this.deck.update(this.month, this.plantings);
+      map.easeTo({ pitch: 58, bearing: -24, zoom: Math.max(map.getZoom(), 15.3), duration: reduceMotion() ? 0 : 1600 });
+      return true;
+    } catch (e) {
+      console.error(e);
+      this.is3D = false;
+      this.opts.onError("3D не запустилось на этом устройстве (нужен WebGL2). Карта осталась в 2D.");
+      return false;
+    }
+  }
+
+  destroy() {
+    this.destroyed = true;
+    this.cleanup.forEach((f) => f());
+    this.deck?.destroy();
+    this.recMarkers.forEach((m) => m.remove());
+    this.plantMarkers.forEach((m) => m.remove());
+    this.map.remove();
+  }
+}
+
+/** Росток: стебель, листья, крона, цветы. Анимация только transform/opacity (CSS). */
+function growSVG(tree: boolean, months: number) {
+  const dots = [[-9, -44], [6, -48], [11, -36], [-12, -33], [0, -40], [4, -30], [-5, -50]]
+    .map(([dx, dy], k) => `<circle cx="${dx}" cy="${dy}" r="2.4" style="--k:${k}"/>`).join("");
+  return `<svg class="grow" width="48" height="66" viewBox="-24 -62 48 66" aria-hidden="true">
+<ellipse class="soil" cx="0" cy="0" rx="12" ry="3.5"/>
+<g class="stem"><path d="M0 0 C 1.5 -10 -1.5 -20 0 -32"/></g>
+<g class="leaves"><path d="M0 -12 q -9 -3 -11 -11 q 9 0 11 11z"/><path d="M0 -19 q 9 -3 11 -11 q -9 0 -11 11z"/></g>
+<g class="crown">${tree ? `<circle cx="0" cy="-40" r="13"/><circle cx="-10" cy="-33" r="9"/><circle cx="10" cy="-33" r="9"/>` : `<circle cx="0" cy="-36" r="9"/><circle cx="-8" cy="-30" r="6"/><circle cx="8" cy="-30" r="6"/>`}</g>
+<g class="bloomdots">${dots}</g></svg><span class="grow-lbl">+${months} мес. корма</span>`;
+}

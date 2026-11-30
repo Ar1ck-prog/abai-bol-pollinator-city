@@ -1,0 +1,279 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { MonthStrip } from "../MonthStrip";
+import { PlantPhoto } from "../PlantPhoto";
+import { IconCheck, IconShare, IconSpark } from "../icons";
+import { btn } from "../ui";
+import type { DistrictData } from "@/lib/district.client";
+import type { Meta } from "@/lib/model";
+import { toLL, type CellStats, type Corridors, type District, type Planting, type Recommendation } from "@/lib/model";
+import { KIND_LABEL, MONTH_IN, PLANTS, PLANT_BY_ID, SEASON, TREE_SPECIES, VALUE_LABEL, monthsText, photoOf } from "@/lib/species";
+import type { Selection } from "./controller";
+
+const CTX = ["отдельное дерево", "аллея вдоль улицы и арыка", "зелёный массив"];
+const SRC: [number, string][] = [[1, "дрон, 12 июля"], [2, "кадр из машины"], [4, "уличная панорама"], [8, "фото жителя"]];
+const fmt = (ll: [number, number]) => `${ll[1].toFixed(5)}, ${ll[0].toFixed(5)}`;
+
+function ValueBadge({ v }: { v: number }) {
+  const cls = ["bg-sunken text-muted", "bg-sunken text-ink", "bg-pollen-soft text-pollen-ink", "bg-t3 text-white"][v];
+  return <span className={`rounded-sm px-1.5 py-0.5 font-mono text-xs ${cls}`}>{VALUE_LABEL[v]}</span>;
+}
+
+function Row({ k, children }: { k: string; children: React.ReactNode }) {
+  return (<><dt className="text-muted">{k}</dt><dd className="m-0 min-w-0">{children}</dd></>);
+}
+
+export function DistrictView({ district, base, month, recs, onRec, coverage, grownRecs }: {
+  district: District; base: District; month: number; recs: Recommendation[]; onRec: (i: number) => void; coverage: number; grownRecs: Set<number>;
+}) {
+  const active = SEASON.includes(month as never);
+  return (
+    <div className="space-y-5">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line">
+        {[
+          [district.trees.toLocaleString("ru-RU"), "деревьев на карте", ""],
+          [`${base.usefulShare}%`, "из них полезны пчёлам", "text-hungry-ink"],
+          [monthsText(base.gapMonths), "кормовой разрыв", "text-hungry-ink"],
+          [`${district.hungryShare}%`, "зелёных зон «голодные»", district.hungryShare < base.hungryShare ? "text-fed-ink" : "text-hungry-ink"],
+        ].map(([v, l, c]) => (
+          <div key={l} className="flex flex-col-reverse justify-end gap-0.5 bg-surface px-3 py-2.5">
+            <dt className="text-xs text-muted">{l}</dt>
+            <dd className={`m-0 font-display text-xl font-medium tabular ${c}`}>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-sm text-muted">
+        {active
+          ? <>В {MONTH_IN[month]} пчела находит корм в {coverage}% ячеек района. Деревья отцветают к августу, поэтому конец лета и осень закрываем травами и клумбами.</>
+          : <>Зимой пчёлы не летают. Голые лиственные деревья показаны контуром: видно, где весной первыми дадут корм ива, урюк и крокусы.</>}
+      </p>
+      <Legend />
+      <div>
+        <h2 className="mb-2 font-sans text-sm font-bold">Где сажать в первую очередь</h2>
+        <ol className="space-y-1">
+          {recs.map((r) => (
+            <li key={r.index}>
+              <button type="button" onClick={() => onRec(r.index)} className="grid w-full grid-cols-[28px_1fr] items-start gap-2 rounded-md p-2 text-left hover:bg-sunken">
+                <span className={`grid size-7 place-items-center rounded-full font-mono text-xs font-semibold ${grownRecs.has(r.index) ? "bg-violet text-on-violet" : "bg-violet-soft text-violet"}`}>
+                  {grownRecs.has(r.index) ? <IconCheck size={14} /> : r.index}
+                </span>
+                <span className="text-sm leading-snug">
+                  {r.plants.map((p) => p.name).join(", ")}
+                  <span className="block text-xs text-muted">{r.short} · закрывает {monthsText(r.closed)}{r.hungry ? " · голодная зона" : ""}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <Link href="/report" className={btn("ink", "md", "w-full")}>Отчёт для акимата по этим точкам</Link>
+      <p className="flex items-baseline gap-2 text-xs text-muted">
+        <span className="inline-block size-2 shrink-0 rounded-full bg-pollen" aria-hidden />
+        Положения деревьев из OpenStreetMap. Виды деревьев и точки съёмки смоделированы, пока не обработаны реальные фото.
+      </p>
+    </div>
+  );
+}
+
+export function Legend() {
+  return (
+    <div className="space-y-2 text-xs text-muted">
+      <p className="font-semibold text-ink">Корм в выбранный месяц</p>
+      <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+        <li className="flex items-center gap-2"><i className="size-3.5 rounded-[3px] border border-hungry bg-[repeating-linear-gradient(135deg,var(--heat-0)_0_2px,transparent_2px_5px)]" aria-hidden />нет корма (штрих)</li>
+        <li className="flex items-center gap-2"><i className="size-3.5 rounded-[3px] bg-[var(--heat-1)]" aria-hidden />мало</li>
+        <li className="flex items-center gap-2"><i className="size-3.5 rounded-[3px] bg-[var(--heat-2)]" aria-hidden />есть</li>
+        <li className="flex items-center gap-2"><i className="size-3.5 rounded-[3px] bg-[var(--heat-3)]" aria-hidden />много</li>
+      </ul>
+      <p className="pt-1 font-semibold text-ink">Деревья: польза для пчёл</p>
+      <ul className="flex flex-wrap gap-x-3 gap-y-1.5">
+        {["нет (тополь, карагач, хвойные)", "низкая", "средняя", "высокая"].map((l, v) => (
+          <li key={l} className="flex items-center gap-1.5"><i className={`rounded-full ${v >= 2 ? "size-3" : "size-2.5"}`} style={{ background: `var(--t${v})` }} aria-hidden />{l}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function DetailView({ sel, meta, recs, model, stats, plantings, month, grown, onGrow, onShare, onRemove, onPlantHere }: {
+  sel: Selection; meta: Meta; recs: Recommendation[]; model: DistrictData | null; stats: CellStats[] | null; plantings: Planting[]; month: number;
+  grown: Set<number>; onGrow: (i: number) => void; onShare: (i: number) => void; onRemove: (id: string) => void; onPlantHere: (cell: number) => void;
+}) {
+  if (!sel) {
+    return <p className="text-sm text-muted">Нажмите на дерево, ячейку сетки или фиолетовую метку рекомендации: здесь появится, что распознал ИИ и чего не хватает пчёлам.</p>;
+  }
+  if (sel.kind === "tree") {
+    const t = sel.props, sp = TREE_SPECIES[t.s];
+    const where = t.pk >= 0 ? meta.parks[t.pk]?.n : CTX[t.c];
+    return (
+      <div className="space-y-3 text-sm">
+        <PlantPhoto id={t.s} alt={sp.name} sizes="(min-width:1024px) 360px, 100vw" className="-mx-4 -mt-1 aspect-video sm:-mx-5" />
+        <p className="eyebrow text-violet">Дерево · распознано ИИ</p>
+        <h2 className="font-display text-lg font-medium sm:text-xl">{sp.name}</h2>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+          <Row k="Польза для пчёл"><ValueBadge v={sp.value} /></Row>
+          <Row k="Где">{where}{t.st >= 0 && meta.names[t.st] ? `, ${meta.names[t.st]}` : ""}</Row>
+          <Row k="Координаты"><span className="font-mono text-xs">{fmt(sel.lngLat)}</span></Row>
+          <Row k="Уверенность"><span className="font-mono">{t.cf}%</span> <span className="text-xs text-muted">(смоделировано)</span></Row>
+          <Row k="Источник">{SRC.filter(([b]) => t.src & b).map(([, s]) => s).join(", ")}</Row>
+        </dl>
+        <p className="text-muted">Цветение</p>
+        {sp.bloom.length ? <MonthStrip on={sp.bloom} current={month} label={`${sp.name} цветёт`} /> : <p className="text-muted">не цветёт (хвойное)</p>}
+        {sp.value === 0 && <p className="text-muted">При плановой замене предлагаем липу или софору: они дают тень и корм в июне–августе.</p>}
+      </div>
+    );
+  }
+  if (sel.kind === "rec") {
+    const r = recs.find((x) => x.index === sel.id);
+    if (!r) return null;
+    const ll = toLL(meta, r.x, r.y);
+    const done = grown.has(r.index);
+    return (
+      <div className="space-y-3 text-sm">
+        <p className="eyebrow text-violet">Рекомендация №{r.index}</p>
+        <h2 className="font-display text-lg font-medium sm:text-xl">Посадка {r.place}</h2>
+        <p className="text-muted">Сейчас в радиусе 180 м нет корма в эти месяцы:</p>
+        <MonthStrip on={done ? r.closed : []} gaps={r.gaps} label="Пустые месяцы в точке" />
+        <ul className="space-y-1.5">
+          {r.plants.map((p) => (
+            <li key={p.id}>
+              <Link href={`/plants/${p.id}`} className="flex items-center gap-3 rounded-md bg-violet-soft p-1.5 hover:outline-1 hover:outline-violet">
+                <Image src={photoOf(p.id)} alt="" width={48} height={48} className="size-12 shrink-0 rounded-sm object-cover" />
+                <span className="min-w-0 font-semibold leading-tight">{p.name}<small className="block font-mono text-xs font-normal text-muted">{KIND_LABEL[p.kind]} · цветёт {monthsText(p.bloom)}</small></span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+          <Row k="Эффект">закрывает {r.closed.length} из {r.gaps.length} пустых месяцев</Row>
+          {r.hungry && <Row k="Зона">зелёная, но голодная: {r.green} растений рядом, полезных {r.useful}</Row>}
+          {r.replace && <Row k="Замена">тополя и карагачи при плановой замене заменить на липу или софору</Row>}
+          <Row k="Координаты"><span className="font-mono text-xs">{fmt(ll)}</span></Row>
+        </dl>
+        <div className="flex flex-wrap gap-2 pt-1">
+          <button type="button" onClick={() => onGrow(r.index)} disabled={done} className={btn("violet", "md", "flex-1")}>
+            {done ? <><IconCheck size={18} />Посажено</> : <><IconSpark size={18} />Посадить и показать рост</>}
+          </button>
+          <button type="button" onClick={() => onShare(r.index)} className={btn("secondary", "md")} aria-label={`Поделиться зоной ${r.index}`}><IconShare size={18} />Поделиться</button>
+        </div>
+      </div>
+    );
+  }
+  if (sel.kind === "cell") {
+    if (!model || !stats) return <p className="text-sm text-muted" role="status">Считаю корм в ячейке…</p>;
+    const c = model.cells[sel.id], st = stats[sel.id], b = model.base[sel.id];
+    if (!c) return null;
+    const on = SEASON.filter((m) => st.f[m] > 0);
+    const gaps = SEASON.filter((m) => st.f[m] <= 0);
+    const before = SEASON.filter((m) => b.f[m] > 0).length;
+    return (
+      <div className="space-y-3 text-sm">
+        <p className="eyebrow">Ячейка сетки 80 × 80 м</p>
+        <h2 className="font-display text-lg font-medium sm:text-xl">{c.park >= 0 ? meta.parks[c.park]?.n : c.street >= 0 ? meta.names[c.street] : "Квартал"}</h2>
+        {c.wet ? <p className="text-muted">Река или водоём: в расчёте корма не участвует.</p> : (
+          <>
+            <p className="text-muted">Месяцы, когда в радиусе 180 м что-то цветёт для пчёл:</p>
+            <MonthStrip on={on} gaps={gaps} current={month} label="Корм в ячейке" />
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+              <Row k="Растений рядом">{st.green}</Row>
+              <Row k="Полезных">{st.useful} {st.green ? `(${Math.round((st.useful / st.green) * 100)}%)` : ""}</Row>
+              <Row k="Бесполезных">{st.poor}</Row>
+              <Row k="Под дорогами">{c.road}% площади</Row>
+              {on.length !== before && <Row k="После посадок"><span className="text-fed-ink">было {before} мес. корма, стало {on.length}</span></Row>}
+            </dl>
+            <button type="button" onClick={() => onPlantHere(sel.id)} className={btn("secondary", "md", "w-full")}>Посадить здесь в симуляторе</button>
+          </>
+        )}
+      </div>
+    );
+  }
+  if (sel.kind === "car" || sel.kind === "pano") {
+    const p = sel.props;
+    return (
+      <div className="space-y-3 text-sm">
+        <p className="eyebrow">{sel.kind === "car" ? "Кадр из машины" : "Готовая панорама"}</p>
+        <h2 className="font-mono text-xl">#{sel.kind === "pano" ? "P-" : ""}{p.f}</h2>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+          <Row k="Улица">{meta.names[p.n] ?? "без названия"}</Row>
+          <Row k="Зелень в кадре"><span className="font-mono">{p.g}%</span></Row>
+          <Row k="Шаг съёмки">{sel.kind === "car" ? "20 м, GPS-метка" : "≈ 50 м, архив панорам"}</Row>
+        </dl>
+        <p className="text-xs text-muted">Точки съёмки смоделированы вдоль реальных улиц: так будет выглядеть слой после проезда машины.</p>
+      </div>
+    );
+  }
+  if (sel.kind === "planting") {
+    const p = plantings.find((x) => x.id === sel.id);
+    const pl = p ? PLANT_BY_ID[p.plantId] : null;
+    if (!p || !pl) return <p className="text-sm text-muted">Посадка удалена.</p>;
+    const group = p.recIndex ? plantings.filter((x) => x.recIndex === p.recIndex) : [p];
+    return (
+      <div className="space-y-3 text-sm">
+        <p className="eyebrow text-violet">{p.source === "rec" ? `Посадка по рекомендации №${p.recIndex}` : "Ваша посадка"}</p>
+        {group.map((g) => {
+          const q = PLANT_BY_ID[g.plantId];
+          return (
+            <div key={g.id} className="flex items-center gap-3">
+              <Image src={photoOf(q.id)} alt="" width={56} height={56} className="size-14 rounded-md object-cover" />
+              <div><p className="font-semibold">{q.name}</p><p className="font-mono text-xs text-muted">{KIND_LABEL[q.kind]} · цветёт {monthsText(q.bloom)}</p></div>
+            </div>
+          );
+        })}
+        {p.source === "user" && <button type="button" onClick={() => onRemove(p.id)} className={btn("secondary", "sm")}>Убрать посадку</button>}
+      </div>
+    );
+  }
+  return null;
+}
+
+function Stat({ label, a, b, unit = "%" }: { label: string; a: number; b: number; unit?: string }) {
+return (
+  <div className="bg-surface px-3 py-2.5">
+    <p className="text-xs text-muted">{label}</p>
+    <p className="font-display text-lg font-medium tabular">
+      <span className="text-muted">{a}{unit}</span> <span aria-hidden>→</span><span className="sr-only">стало</span> <span className={b > a ? "text-fed-ink" : b < a ? "text-hungry-ink" : ""}>{b}{unit}</span>
+    </p>
+  </div>
+);
+}
+
+export function SimView({ plantId, setPlantId, placing, setPlacing, plantings, corrBase, corr, coverageBase, coverage, district, base, onAllRecs, onReset, corrMonth }: {
+  plantId: string; setPlantId: (id: string) => void; placing: boolean; setPlacing: (b: boolean) => void;
+  plantings: Planting[]; corrBase: Corridors; corr: Corridors; coverageBase: number; coverage: number;
+  district: District; base: District; onAllRecs: () => void; onReset: () => void; corrMonth: number;
+}) {
+  const user = plantings.filter((p) => p.source === "user").length;
+  return (
+    <div className="space-y-4 text-sm">
+      <p className="text-muted">Выберите растение и нажмите на карту, чтобы посадить. Сетка, коридоры и цифры пересчитываются сразу.</p>
+      <div role="radiogroup" aria-label="Что сажаем" className="grid grid-cols-3 gap-1.5">
+        {PLANTS.map((p) => (
+          <button key={p.id} type="button" role="radio" aria-checked={plantId === p.id} onClick={() => { setPlantId(p.id); setPlacing(true); }}
+            className={`flex flex-col items-center gap-1 rounded-md border p-1.5 text-center text-xs leading-tight ${plantId === p.id ? "border-violet bg-violet-soft" : "border-line hover:border-muted"}`}>
+            <Image src={photoOf(p.id)} alt="" width={64} height={48} className="h-10 w-full rounded-sm object-cover" />
+            {p.name}
+          </button>
+        ))}
+      </div>
+      <button type="button" onClick={() => setPlacing(!placing)} aria-pressed={placing} className={btn(placing ? "violet" : "secondary", "md", "w-full")}>
+        {placing ? `Режим посадки: ${PLANT_BY_ID[plantId].name}. Нажмите на карту` : "Включить режим посадки"}
+      </button>
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line">
+        <Stat label={`Связность в ${MONTH_IN[corrMonth]}`} a={corrBase.reach} b={corr.reach} />
+        <Stat label="Корм по сезону" a={coverageBase} b={coverage} />
+        <Stat label="Голодные зелёные зоны" a={base.hungryShare} b={district.hungryShare} />
+        <Stat label="Отдельных сетей корма" a={corrBase.networks} b={corr.networks} unit="" />
+      </div>
+      <p className="text-xs text-muted">
+        Связность: доля зелёных ячеек, откуда пчела в {MONTH_IN[corrMonth]} долетает до корма не дальше 300 м. Фиолетовые линии на карте: коридоры между посадками (до 600 м). Как считается, на странице <Link href="/how#corridors" className="underline underline-offset-2">«Как работает»</Link>.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={onAllRecs} className={btn("ink", "sm")}>Посадить все 8 рекомендаций</button>
+        <button type="button" onClick={onReset} disabled={!plantings.length} className={btn("secondary", "sm")}>Сбросить ({plantings.length})</button>
+      </div>
+      {user > 0 && <p className="text-xs text-muted">Ваших посадок: {user}. Нажмите на росток на карте, чтобы убрать его.</p>}
+    </div>
+  );
+}

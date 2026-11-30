@@ -1,7 +1,8 @@
 // Распознавание растений на фото через Gemini Vision. Ответ строго по JSON-схеме,
 // вид выбирается только из data/plants.json.
-import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
+import { GeminiError, generateJSON, hasGeminiKey } from "./gemini.server";
+import { HttpError } from "./supabase";
 import { MONTHS_RU, PLANTS, getPlant } from "./plants";
 import type { PlantKind } from "./types";
 
@@ -13,20 +14,21 @@ const MAX_PLANTS = 12;
 const KINDS = ["tree", "shrub", "flowers", "grass"] as const;
 const IDS = PLANTS.map((p) => p.id);
 
+// Формат responseSchema Gemini (OpenAPI-подмножество), как в src/app/api/analyze
 const RESPONSE_SCHEMA = {
-  type: "object",
+  type: "OBJECT",
   properties: {
-    isPlantPhoto: { type: "boolean", description: "false if the photo is not an outdoor scene with plants (selfie, screenshot, indoor, document)" },
+    isPlantPhoto: { type: "BOOLEAN", description: "false if the photo is not an outdoor scene with plants (selfie, screenshot, indoor, document)" },
     plants: {
-      type: "array",
+      type: "ARRAY",
       maxItems: MAX_PLANTS,
       items: {
-        type: "object",
+        type: "OBJECT",
         properties: {
-          plantId: { type: "string", enum: [...IDS, "unknown"] },
-          kind: { type: "string", enum: [...KINDS] },
-          blooming: { type: "boolean" },
-          confidence: { type: "number", minimum: 0, maximum: 1 },
+          plantId: { type: "STRING", enum: [...IDS, "unknown"] },
+          kind: { type: "STRING", enum: [...KINDS] },
+          blooming: { type: "BOOLEAN" },
+          confidence: { type: "NUMBER", minimum: 0, maximum: 1 },
         },
         required: ["plantId", "kind", "blooming", "confidence"],
       },
@@ -56,22 +58,28 @@ confidence = how sure you are about plantId, 0..1. Be honest: leaves seen from f
 Answer with JSON only, matching the schema.`;
 }
 
-let client: GoogleGenAI | null = null;
-
 export async function recognize(image: Buffer, mime: string, month: number): Promise<VisionResult> {
   if (process.env.VISION_MOCK === "1") return mockRecognize(image, month);
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Error("GEMINI_API_KEY не задан (или включите VISION_MOCK=1 для разработки)");
-  client ??= new GoogleGenAI({ apiKey });
-
-  const res = await client.models.generateContent({
-    model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
-    contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime, data: image.toString("base64") } }, { text: prompt(month) }] }],
-    config: { responseMimeType: "application/json", responseJsonSchema: RESPONSE_SCHEMA, temperature: 0 },
-  });
-  const parsed = Answer.safeParse(JSON.parse(res.text ?? "{}"));
-  if (!parsed.success) throw new Error("Gemini вернул ответ не по схеме: " + parsed.error.message);
-  return clean(parsed.data);
+  if (!hasGeminiKey()) throw new HttpError(503, "На сервере не задан GEMINI_API_KEY (для разработки: VISION_MOCK=1)");
+  try {
+    // общая обёртка Арлана: цепочка моделей, подстраховка при 503 и таймаут
+    const { data } = await generateJSON<unknown>({
+      system: "You are a careful botanist. Answer strictly with JSON matching the schema.",
+      schema: RESPONSE_SCHEMA,
+      parts: [{ inline_data: { mime_type: mime, data: image.toString("base64") } }, { text: prompt(month) }],
+      temperature: 0,
+    });
+    const parsed = Answer.safeParse(data);
+    if (!parsed.success) throw new HttpError(502, "ИИ ответил не по схеме, попробуйте ещё раз");
+    return clean(parsed.data);
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    if (e instanceof GeminiError) {
+      console.error("[vision]", e.message);
+      throw new HttpError(e.status === 422 ? 422 : 503, e.status === 422 ? "ИИ не стал анализировать это фото" : "ИИ сейчас перегружен, попробуйте через минуту");
+    }
+    throw e;
+  }
 }
 
 /** Отбрасываем неизвестные виды и неуверенные ответы; тип (дерево/куст/…) берём из базы. */

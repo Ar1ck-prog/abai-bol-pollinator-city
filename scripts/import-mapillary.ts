@@ -8,9 +8,9 @@
 import { config } from "dotenv";
 config({ path: ".env.local" });
 
-import { AREA, distM } from "../lib/area";
-import { ingestPhoto } from "../lib/ingest";
-import { requireAdmin } from "../lib/supabase";
+import { AREA, distM } from "../src/lib/area";
+import { ingestPhoto } from "../src/lib/ingest";
+import { requireAdmin } from "../src/lib/supabase";
 
 const arg = (name: string, def: number) => {
   const i = process.argv.indexOf("--" + name);

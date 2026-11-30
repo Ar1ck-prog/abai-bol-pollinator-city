@@ -1,4 +1,4 @@
-import raw from "../data/plants.json";
+import raw from "../../data/plants.json";
 import type { Plant } from "./types";
 
 export const PLANTS: Plant[] = raw as Plant[];

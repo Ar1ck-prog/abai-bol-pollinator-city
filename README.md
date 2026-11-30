@@ -39,7 +39,7 @@ AI смотрит на фото, определяет деревья и куст
 ```bash
 npm install
 cp .env.example .env.local   # вставить ключи Supabase и Gemini
-npm run dev                  # http://localhost:3000 — список эндпоинтов
+npm run dev                  # http://localhost:3000
 npm test                     # проверки логики и всего пути фото, без внешних сервисов
 ```
 
@@ -49,11 +49,11 @@ npm test                     # проверки логики и всего пу�
 
 | Папка | Что там |
 | --- | --- |
-| `app/api/` | эндпоинты из [docs/API.md](docs/API.md) |
-| `lib/vision.ts` | распознавание фото Gemini, ответ строго по JSON-схеме, виды только из базы |
-| `lib/ingest.ts` | путь фото: проверка → дубли → ИИ → хранилище → БД → баллы |
-| `lib/zones.ts`, `lib/recommend.ts` | сетка H3, оценка ячеек, что сажать |
-| `lib/points.ts` | баллы и защита от накруток |
+| `src/app/api/` | эндпоинты из [docs/API.md](docs/API.md) |
+| `src/lib/vision.ts` | распознавание для /api/photos: JSON-схема, виды только из базы; вызов Gemini через общий src/lib/gemini.server.ts |
+| `src/lib/ingest.ts` | путь фото: проверка → дубли → ИИ → хранилище → БД → баллы |
+| `src/lib/zones.ts`, `src/lib/recommend.ts` | сетка H3, оценка ячеек, что сажать |
+| `src/lib/points.ts` | баллы и защита от накруток |
 | `data/plants.json` | база растений (29 видов) |
 | `data/seed-trees.json` | 4265 деревьев из OSM (порода оценена по контексту) |
 | `public/data/greenness.geojson` | NDVI по ячейкам, Sentinel-2 за 3.07.2025 |
