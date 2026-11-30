@@ -1,0 +1,1248 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body><title>Pollinator City</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: рабочий инструмент — hero с облётом дрона, реальная карта Алматы + панель анализа, история при прокрутке, до/после, кабинет жителя */
+:root{
+  --bg:#EEF2EA; --surface:#FFFFFF; --ink:#14231D; --muted:#56675E; --line:#D3DCCE;
+  --pollen:#C98F0A; --pollen-ink:#7E5600; --pollen-soft:#F7EAC4;
+  --violet:#6A4BCF; --violet-soft:#ECE6FB;
+  --good:#2E8B57; --bad:#C24E36; --bad-soft:#F7E0D9;
+  --map-ground:#E6EAE1; --bldg:#CDD3C6; --park:#BCDBA9; --street:#FCFDFB; --water:#A9CEE0;
+  --t0:#8E9B92; --t1:#9BB58A; --t2:#E6BC45; --t3:#B8690A;
+  --w-ground:#EEF2F6; --w-park:#DDE6EC; --a-park:#DCCB8E; --s-park:#C6E8A0;
+  --f-display:"Unbounded","Segoe UI",system-ui,sans-serif;
+  --f-body:"Manrope","Segoe UI",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1613; --surface:#15201B; --ink:#E4ECE7; --muted:#95A79D; --line:#28372F;
+  --pollen:#E8B53A; --pollen-ink:#F3D07A; --pollen-soft:#3A3015;
+  --violet:#A68CF5; --violet-soft:#2A2345;
+  --good:#5DC38B; --bad:#E27B62; --bad-soft:#3E221C;
+  --map-ground:#151F1B; --bldg:#2B3933; --park:#1F3D2B; --street:#33433B; --water:#1D3C4B;
+  --t0:#6F8077; --t1:#86A777; --t2:#E2B443; --t3:#F08A2C;
+  --w-ground:#1C242A; --w-park:#2A353D; --a-park:#463E1F; --s-park:#23502F; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0E1613; --surface:#15201B; --ink:#E4ECE7; --muted:#95A79D; --line:#28372F;
+  --pollen:#E8B53A; --pollen-ink:#F3D07A; --pollen-soft:#3A3015;
+  --violet:#A68CF5; --violet-soft:#2A2345;
+  --good:#5DC38B; --bad:#E27B62; --bad-soft:#3E221C;
+  --map-ground:#151F1B; --bldg:#2B3933; --park:#1F3D2B; --street:#33433B; --water:#1D3C4B;
+  --t0:#6F8077; --t1:#86A777; --t2:#E2B443; --t3:#F08A2C;
+  --w-ground:#1C242A; --w-park:#2A353D; --a-park:#463E1F; --s-park:#23502F; color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55}
+.wrap{max-width:1280px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--f-display);font-weight:700;text-wrap:balance;margin:0;letter-spacing:-.01em}
+h2{font-size:clamp(1.3rem,2.4vw,1.8rem)}
+h3{font-size:1rem;font-weight:500}
+p{margin:0}
+.eyebrow{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid var(--violet);outline-offset:2px}
+
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:21;background:var(--bg)}
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);background:color-mix(in srgb,var(--bg) 84%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.top{padding-block:11px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+section[id]{scroll-margin-top:72px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--f-display);font-weight:700}
+.brand svg{flex:none}
+.top nav{display:flex;gap:18px;flex-wrap:wrap;font-size:.9rem;align-items:center}
+.top nav a{color:var(--muted);text-decoration:none}
+.top nav a:hover{color:var(--ink)}
+
+/* hero */
+.hero{padding-block:20px 28px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:28px;align-items:center}
+.hero h1{font-size:clamp(1.9rem,4.3vw,3.2rem);line-height:1.04}
+.hero h1 em{font-style:normal;color:var(--pollen)}
+.lead{color:var(--muted);max-width:58ch;margin-top:14px;font-size:1rem}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:20px}
+.kpi{background:var(--surface);padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-height:72px}
+.kpi b{font-family:var(--f-display);font-size:1.4rem;font-weight:500;font-variant-numeric:tabular-nums}
+.kpi span{font-size:.8rem;color:var(--muted)}
+.kpi.warn b{color:var(--bad)}
+.demo-flag{display:flex;gap:6px;align-items:baseline;font-size:.78rem;color:var(--muted);margin-top:12px}
+.demo-flag i{width:8px;height:8px;border-radius:50%;background:var(--pollen);display:inline-block;flex:none}
+.hero-vis{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;position:relative;box-shadow:0 24px 48px -32px rgba(20,35,29,.45)}
+.live{position:absolute;left:12px;top:12px;z-index:2;display:inline-flex;align-items:center;gap:7px;font-family:var(--f-mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;border-radius:99px;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--bad);animation:blink 1.4s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+.live:disabled{cursor:default;opacity:1}
+.live.done{cursor:pointer}.live.done:hover{border-color:var(--ink)}
+.live.done i{background:var(--good);animation:none}
+#drone{transition:opacity .9s ease}#drone.gone{opacity:0}
+.cta-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.herosvg .wing{fill:#FFFFFF;opacity:.85;transform-box:fill-box;transform-origin:center;animation:flap .08s linear infinite alternate}
+@keyframes flap{from{transform:scaleY(1)}to{transform:scaleY(.3)}}
+.herosvg .trail{fill:none;stroke:var(--pollen);stroke-width:1.5;stroke-dasharray:2 3;stroke-linecap:round;opacity:.75}
+.herosvg .trail.turn{stroke:var(--bad)}
+.hero-vis figcaption{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line);font-size:.8rem;color:var(--muted)}
+.hero-vis figcaption b{color:var(--ink);font-weight:600}
+
+/* map */
+.app{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding-block:8px 40px}
+.mapbox{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;min-width:0;display:flex;flex-direction:column;box-shadow:0 24px 48px -34px rgba(20,35,29,.5)}
+.sbadge{position:absolute;left:12px;top:12px;z-index:2;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:1px;box-shadow:0 8px 20px -12px rgba(0,0,0,.35)}
+.sbadge b{font-family:var(--f-display);font-weight:500;font-size:1.15rem;line-height:1.2}
+.sbadge span{font-size:.74rem;color:var(--muted)}
+.sbadge.flip b{animation:flipin .5s cubic-bezier(.3,1.4,.5,1)}
+@keyframes flipin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.mapbar{display:flex;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.mapbar h3{font-size:.95rem}
+.ctrls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.season{display:flex;align-items:center;gap:8px}
+.season label{font-size:.82rem;color:var(--muted)}
+.season input{width:170px;accent-color:var(--pollen)}
+.season output{font-family:var(--f-mono);font-size:.82rem;min-width:14ch}
+.icon-btn{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;font-size:.8rem}
+.icon-btn:hover{border-color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:6px 12px;font-weight:600;font-size:.82rem;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.mapwrap{position:relative;overflow:hidden;background:var(--map-ground);cursor:grab;touch-action:pan-y;transition:background-color .8s;--wave:#FFFFFF}
+.mapwrap.zoomed{touch-action:none}
+.mapwrap.drag{cursor:grabbing}
+.mapwrap[data-season="winter"]{--map-ground:var(--w-ground);--park:var(--w-park)}
+.mapwrap[data-season="spring"]{--park:var(--s-park)}
+.mapwrap[data-season="autumn"]{--park:var(--a-park)}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:4px}
+.zoom button{width:34px;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:1rem;line-height:1;display:grid;place-items:center}
+.zoom button:hover{border-color:var(--ink)}
+.maphint{position:absolute;left:10px;bottom:8px;font-size:.72rem;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:2px 8px;pointer-events:none}
+.deck{position:relative;width:100%;aspect-ratio:1297/945;background:var(--map-ground)}
+.wave3d{position:absolute;left:0;right:0;top:100%;height:40%;pointer-events:none;z-index:1;background:linear-gradient(to bottom,transparent,var(--wave) 55%,transparent);opacity:.5;mix-blend-mode:soft-light}
+.deck-msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:.95rem;pointer-events:none}
+.mapsvg{display:block;width:100%;height:auto;aspect-ratio:1297/945}
+.mapsvg.herosvg{aspect-ratio:560/400}
+.mapsvg .bl{fill:var(--bldg)}
+.mapsvg .gr{fill:var(--park);opacity:.8;transition:fill .8s}
+.mapsvg .pa{fill:var(--park);opacity:.5;transition:fill .8s}
+.mapsvg .wa{fill:var(--water)}
+.mapsvg .rv{stroke:var(--water);fill:none;stroke-linejoin:round;stroke-linecap:round}
+.mapsvg .rd{fill:none;stroke:var(--street);stroke-linecap:round;stroke-linejoin:round}
+.mapsvg .rd.major{stroke-width:9}.mapsvg .rd.minor{stroke-width:5}.mapsvg .rd.ped{stroke-width:3}.mapsvg .rd.service{stroke-width:2}
+.mapsvg .lbl{font-family:var(--f-mono);font-size:9px;fill:var(--muted);paint-order:stroke;stroke:var(--map-ground);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+.mapsvg .plbl{font-family:var(--f-body);font-weight:700;font-size:11px;fill:var(--good);paint-order:stroke;stroke:var(--map-ground);stroke-width:3px;stroke-linejoin:round;pointer-events:none;text-anchor:middle}
+.mapsvg .h0{fill:var(--bad);opacity:.32}.mapsvg .h1{fill:var(--bad);opacity:.13}.mapsvg .h2{fill:var(--good);opacity:.14}.mapsvg .h3{fill:var(--good);opacity:.3}
+.mapsvg .hc{transition:fill .5s,opacity .5s}
+.mapsvg .hc.hx{fill:var(--good);opacity:0}
+.mapsvg .hc.h0{animation:pulse 2.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.38}50%{opacity:.14}}
+.mapsvg .ripple{fill:none;stroke:var(--violet);stroke-width:2;vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center;opacity:0;animation:ripple 2.6s ease-out infinite;pointer-events:none}
+@keyframes ripple{0%{transform:scale(1);opacity:.75}100%{transform:scale(3.4);opacity:0}}
+.mapsvg .dr{fill:url(#hatch);stroke:var(--violet);stroke-width:1.5;stroke-dasharray:6 4}
+.mapsvg .car{fill:var(--ink);opacity:.55}
+.mapsvg .pano{fill:none;stroke:var(--ink);stroke-width:1.2;opacity:.6}
+.mapsvg .cit{fill:var(--violet);stroke:var(--surface);stroke-width:1.2}
+.mapsvg .tr{stroke:var(--surface);stroke-width:.5;transition:opacity .3s,fill .6s}
+.mapsvg .tv0{fill:var(--t0)}.mapsvg .tv1{fill:var(--t1)}.mapsvg .tv2{fill:var(--t2)}.mapsvg .tv3{fill:var(--t3)}
+.mapsvg .tr.off{opacity:.25}
+.mapsvg .tr.on{stroke:var(--ink);stroke-width:.8}
+.mapsvg .tr.bare{fill:none;stroke:var(--t0);stroke-width:.9;opacity:.75}
+.mapsvg .rec circle.ring{fill:var(--violet-soft);stroke:var(--violet);stroke-width:2.5}
+.mapsvg .rec text{font-family:var(--f-mono);font-size:13px;font-weight:600;fill:var(--violet);text-anchor:middle;dominant-baseline:central}
+.mapsvg [data-k]{cursor:pointer}
+.mapsvg .sel{fill:none;stroke:var(--violet);stroke-width:2.5;pointer-events:none}
+.mapsvg .loading{font-family:var(--f-body);font-size:20px;fill:var(--muted);text-anchor:middle}
+/* рост дерева */
+.grow .soil{fill:#7A5C3E}
+.grow .stem{fill:none;stroke:#6B5A48;stroke-width:2.6;stroke-linecap:round;stroke-dasharray:34;stroke-dashoffset:34;animation:draw .9s ease-out forwards}
+.grow .leaves path,.grow .crown circle,.grow .bloomdots circle{transform-box:fill-box;transform-origin:50% 100%;transform:scale(0);animation:pop .45s cubic-bezier(.3,1.6,.5,1) forwards}
+.grow .leaves path{fill:#5FA052;animation-delay:.7s}
+.grow .crown circle{fill:#4E9445;stroke:var(--surface);stroke-width:.6;animation-delay:1s;transform-origin:50% 50%}
+.grow .bloomdots circle{fill:#F2C230;transform-origin:50% 50%}
+.grow .growlbl{font-family:var(--f-mono);font-size:10px;font-weight:600;fill:var(--violet);text-anchor:middle;paint-order:stroke;stroke:var(--map-ground);stroke-width:3px;opacity:0;animation:fadeup .6s 1.9s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes pop{to{transform:scale(1)}}
+@keyframes fadeup{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 14px;border-top:1px solid var(--line);font-size:.78rem;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:3px 10px 3px 8px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-width:0}
+.card h3{margin-bottom:10px}
+.layers{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+.layers label{display:flex;align-items:center;gap:8px;font-size:.84rem;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:6px 9px;transition:border-color .2s,background-color .2s}
+.layers label:hover{border-color:var(--muted)}
+.layers label:has(input:checked){border-color:var(--violet);background:var(--violet-soft)}
+.layers input{accent-color:var(--violet)}
+.bloom svg{display:block;width:100%;height:auto}
+.bloom .bar{fill:var(--t2)}.bloom .bar.gap{fill:var(--bad)}.bloom .bar.win{fill:var(--line)}.bloom .bar.cur{stroke:var(--ink);stroke-width:1.5}
+.bloom text{font-family:var(--f-mono);font-size:8px;fill:var(--muted)}
+.bloom-note{font-size:.82rem;color:var(--muted);margin-top:6px}
+.bloom-note b{color:var(--bad);font-weight:600}
+.detail{font-size:.88rem}
+.detail .kind{font-family:var(--f-mono);font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--violet)}
+.detail h4{font-family:var(--f-display);font-weight:500;font-size:1.05rem;margin:4px 0 8px}
+.detail dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}
+.detail dt{color:var(--muted)}
+.detail dd{margin:0;min-width:0}
+.months{display:flex;gap:2px;margin-top:2px}
+.months span{flex:1;font-family:var(--f-mono);font-size:9px;text-align:center;padding:3px 0;border-radius:3px;background:var(--map-ground);color:var(--muted)}
+.months span.y{background:var(--t2);color:#2A1E00}
+.months span.g{background:var(--bad-soft);color:var(--bad)}
+.plants{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-direction:column;gap:6px}
+.plants li{display:flex;align-items:center;gap:10px;padding:6px;border-radius:10px;background:var(--violet-soft)}
+.plants li img{width:46px;height:46px;border-radius:8px;object-fit:cover;flex:none;background:var(--line)}
+.plants li span{display:flex;flex-direction:column;font-weight:600;line-height:1.3;min-width:0}
+.plants li small{color:var(--muted);font-family:var(--f-mono);font-size:.7rem;font-weight:400}
+.dph{margin:-14px -16px 12px;position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:15px 15px 0 0;background:var(--line)}
+.dph img{display:block;width:100%;height:100%;object-fit:cover;animation:phin .5s ease both}
+@keyframes phin{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
+.dph figcaption,.pcard figcaption{position:absolute;right:6px;bottom:6px;font-size:.62rem;line-height:1.3;padding:2px 6px;border-radius:5px;background:rgba(0,0,0,.55);color:#fff;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dph figcaption a,.pcard figcaption a{color:#fff}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.pcard{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;transition:transform .25s,box-shadow .25s}
+.pcard:hover{transform:translateY(-3px);box-shadow:0 18px 36px -24px rgba(20,35,29,.55)}
+.pcard figure{margin:0;position:relative;aspect-ratio:4/3;overflow:hidden;background:var(--line)}
+.pcard img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .5s}
+.pcard:hover img{transform:scale(1.05)}
+.pfill{position:absolute;left:8px;top:8px;font-family:var(--f-mono);font-size:.66rem;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--violet);color:#fff}
+.pbody{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px;flex:1}
+.pbody h3{font-size:1rem;font-weight:700}
+.ptype{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--pollen-ink)}
+.pdesc{font-size:.84rem;color:var(--muted);flex:1;margin-bottom:6px}
+.hint{color:var(--muted);font-size:.86rem}
+.recs{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:4px;max-height:300px;overflow:auto}
+.recs button{width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:10px;padding:7px 8px;display:grid;grid-template-columns:26px 1fr;gap:8px;align-items:start}
+.recs button:hover{border-color:var(--line);background:var(--bg)}
+.recs .n{width:24px;height:24px;border-radius:50%;background:var(--violet-soft);color:var(--violet);font-family:var(--f-mono);font-weight:600;font-size:.78rem;display:grid;place-items:center}
+.recs .t{font-size:.84rem;line-height:1.35}
+.recs .t small{display:block;color:var(--muted)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 14px;font-weight:600;font-size:.88rem;display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);transition:transform .15s,border-color .2s,background-color .2s}
+.btn:active{transform:translateY(1px)}
+.btn.pollen{background:var(--pollen);border-color:var(--pollen);color:#1E1500}
+.btn.pollen:hover{filter:brightness(1.06);border-color:var(--pollen)}
+.btn.lg{padding:12px 20px;font-size:.95rem;border-radius:12px}
+.btn.sm{padding:6px 12px;font-size:.82rem}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.primary:hover{opacity:.9}
+.btn.violet{background:var(--violet);color:#fff;border-color:var(--violet)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.report{white-space:pre-wrap;font-size:.86rem;margin-top:10px;max-height:320px;overflow:auto}
+
+/* история */
+.sec{padding-block:44px;border-top:1px solid var(--line)}
+.sec-head{display:flex;flex-direction:column;gap:8px;margin-bottom:24px;max-width:70ch}
+.sec-head p:not(.eyebrow){color:var(--muted)}
+.sec-head .eyebrow{color:var(--pollen-ink)}
+.story{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:36px;align-items:start}
+.story-vis{position:sticky;top:calc(env(safe-area-inset-top,0px) + 20px);background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.story-vis .stage{position:relative;aspect-ratio:16/9}
+.story-vis .scene{position:absolute;inset:0;opacity:0;transition:opacity .5s}
+.story-vis .scene.active{opacity:1}
+.story-vis .prog{height:4px;background:var(--line)}
+.story-vis .prog i{display:block;height:100%;width:0;background:var(--pollen);transition:width .2s}
+.story-steps{display:flex;flex-direction:column;counter-reset:st}
+.story-step{counter-increment:st}
+.story-step h3::before{content:"0" counter(st);display:block;font-family:var(--f-display);font-weight:500;font-size:2.6rem;line-height:1;color:var(--pollen);margin-bottom:10px}
+.story-step{min-height:62vh;display:flex;flex-direction:column;justify-content:center;gap:10px;padding-block:24px;opacity:.55;transition:opacity .4s}
+.story-step:first-child{min-height:44vh;justify-content:flex-start}
+.story-step.active{opacity:1}
+.story-step .no{font-family:var(--f-mono);font-size:.74rem;color:var(--pollen-ink);letter-spacing:.08em}
+.story-step h3{font-size:1.35rem;font-weight:700}
+.story-step p{color:var(--muted);max-width:52ch}
+.story-step ul{margin:0;padding-left:18px;color:var(--muted)}
+.story-step .mini{display:none}
+.scene svg{display:block;width:100%;height:100%}
+.flow{stroke-dasharray:6 8}
+.active .flow{animation:dash 1.2s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-28}}
+.active .fill-bar{animation:barup .9s cubic-bezier(.3,1.3,.5,1) both}
+.fill-bar{transform-box:fill-box;transform-origin:50% 100%}
+@keyframes barup{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.boxes{position:absolute;inset:0;pointer-events:none}
+.bx{position:absolute;border:2px solid var(--violet);border-radius:6px;box-shadow:0 0 0 1px rgba(255,255,255,.5),0 0 14px rgba(106,75,207,.45)}
+.bx span{position:absolute;left:-2px;top:-24px;white-space:nowrap;font-family:var(--f-mono);font-size:11px;font-weight:600;padding:2px 7px;border-radius:5px;background:var(--violet);color:#fff}
+.bx.rt span{left:auto;right:-2px}
+.bx.warn{border-color:#E0563B;box-shadow:0 0 0 1px rgba(255,255,255,.5),0 0 14px rgba(224,86,59,.5)}.bx.warn span{background:#E0563B}
+.bx.good{border-color:#D99A0B;box-shadow:0 0 0 1px rgba(255,255,255,.5),0 0 14px rgba(217,154,11,.5)}.bx.good span{background:#B87F00}
+.bx.in{animation:boxin .45s cubic-bezier(.3,1.4,.5,1) both}
+@keyframes boxin{from{opacity:0;transform:scale(1.25)}to{opacity:1;transform:none}}
+.beam{position:absolute;left:0;right:0;top:0;height:3px;background:#7CF0C0;box-shadow:0 0 18px 6px rgba(124,240,192,.55);opacity:0;pointer-events:none}
+.scanning .beam,.active .beam{opacity:1;animation:scan 1.6s ease-in-out infinite alternate}
+@keyframes scan{from{top:0}to{top:calc(100% - 3px)}}
+.scanning::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 0 50%,rgba(124,240,192,.06) 50%) 0 0/100% 6px;pointer-events:none}
+
+/* до/после */
+.ba{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;border:1px solid var(--line);--pos:50;user-select:none}
+.ba .layer{position:absolute;inset:0}
+.ba .layer svg{display:block;width:100%;height:100%}
+.ba .after{clip-path:inset(0 0 0 calc(var(--pos) * 1%))}
+.ba .handle{position:absolute;top:0;bottom:0;left:calc(var(--pos) * 1%);width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.2);pointer-events:none}
+.ba .handle::after{content:"⟷";position:absolute;top:50%;left:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:#fff;color:#14231D;display:grid;place-items:center;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.ba input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.ba .tag{position:absolute;bottom:12px;font-family:var(--f-mono);font-size:.74rem;font-weight:600;padding:4px 10px;border-radius:99px;background:rgba(20,35,29,.78);color:#fff;pointer-events:none}
+.ba .tag.l{left:12px}.ba .tag.r{right:12px;background:rgba(46,139,87,.9)}
+.ba-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.ba-stats div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.ba-stats b{display:block;font-family:var(--f-display);font-weight:500;font-size:1.4rem;color:var(--good)}
+.ba-stats span{font-size:.82rem;color:var(--muted)}
+.fine{font-size:.76rem;color:var(--muted);margin-top:10px}
+
+/* жители */
+.res-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}
+.scanbox{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);margin-bottom:12px}
+.scanbox .media img,.scanbox .media svg{display:block;width:100%;height:auto}
+.drop{display:grid;place-items:center;text-align:center;gap:8px;border:1.5px dashed var(--line);border-radius:14px;min-height:150px;padding:16px;cursor:pointer;color:var(--muted)}
+.drop.compact{min-height:0;padding:10px}
+.drop.over{border-color:var(--violet);background:var(--violet-soft)}
+.sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.note{font-size:.82rem;color:var(--muted);margin-top:10px}
+.result{margin-top:14px;border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:10px;font-size:.9rem}
+.result .tag{align-self:flex-start;font-family:var(--f-mono);font-size:.72rem;padding:3px 8px;border-radius:99px;background:var(--pollen-soft);color:var(--pollen-ink)}
+.gvi{display:flex;align-items:center;gap:10px}
+.gvi .track{flex:1;height:8px;border-radius:99px;background:var(--map-ground);overflow:hidden}
+.gvi .fill{height:100%;background:var(--good)}
+.tbl{overflow-x:auto}
+.ptable{width:100%;border-collapse:collapse;font-size:.85rem}
+.ptable th,.ptable td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
+.ptable th{font-weight:600;color:var(--muted);font-size:.75rem}
+.val{font-family:var(--f-mono);font-size:.75rem;padding:2px 6px;border-radius:6px;white-space:nowrap}
+.val.v0{background:var(--map-ground);color:var(--muted)}.val.v1{background:var(--map-ground);color:var(--ink)}.val.v2{background:var(--pollen-soft);color:var(--pollen-ink)}.val.v3{background:var(--t3);color:#fff}
+.earn{font-weight:600;color:var(--violet)}
+.wallet .bal{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.wallet .bal b{font-family:var(--f-display);font-size:2.4rem;font-weight:500;font-variant-numeric:tabular-nums;display:inline-block}
+.rules{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:.85rem;margin:12px 0 16px}
+.rules span:nth-child(even){font-family:var(--f-mono);color:var(--violet);text-align:right}
+.shop{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
+.shop li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.shop li div{min-width:0}
+.shop small{display:block;color:var(--muted);font-size:.78rem}
+.shop .btn{white-space:nowrap;padding:7px 12px}
+.shop .btn.confirm{background:var(--violet);color:#fff;border-color:var(--violet)}
+.history{list-style:none;padding:0;margin:12px 0 0;font-size:.8rem;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+.history li{display:flex;justify-content:space-between;gap:8px}
+.coin{position:fixed;z-index:50;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFE58A,#E0A512 60%,#A87400);color:#5A3E00;font:700 10px/30px var(--f-mono);text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none}
+.confetti{position:fixed;inset:0;width:100vw;height:100vh;z-index:60;pointer-events:none}
+.foot{padding-block:32px 44px;border-top:1px solid var(--line);color:var(--muted);font-size:.82rem;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:20px 32px;align-items:start}
+.foot .brand{color:var(--ink)}
+.foot p{max-width:70ch}
+.foot .meta{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;margin-top:8px}
+
+@media (max-width:1020px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .hero{grid-template-columns:minmax(0,1fr)}
+  .res-grid{grid-template-columns:minmax(0,1fr)}
+  .story{grid-template-columns:minmax(0,1fr)}
+  .story-vis{display:none}
+  .story-step,.story-step:first-child{min-height:0;opacity:1}
+  .story-step .mini{display:block;position:relative;aspect-ratio:16/9;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}
+}
+@media (max-width:560px){
+  .layers{grid-template-columns:1fr}
+  .top nav a.lnk{display:none}
+  .foot{grid-template-columns:minmax(0,1fr)}
+  .sbadge{padding:6px 10px}.sbadge b{font-size:.95rem}
+  .season input{width:120px}
+  .ba-stats{grid-template-columns:minmax(0,1fr)}
+  .bx span{font-size:9px;top:-19px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important}
+  .flow,.beam,.fill-bar,.bx.in,.herosvg .wing,.mapsvg .hc.h0,.live i,.sbadge.flip b{animation:none!important}
+  .mapsvg .ripple{display:none}
+  .grow *{animation:none!important;transform:none!important;stroke-dashoffset:0!important;opacity:1!important}
+}
+</style>
+
+<header class="topbar">
+  <div class="wrap top">
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2l10.4 6v12L14 26 3.6 20V8z" fill="var(--pollen)"/><circle cx="14" cy="14" r="4.5" fill="var(--ink)"/></svg>
+      Pollinator City
+    </div>
+    <nav aria-label="Разделы">
+      <a class="lnk" href="#map">Карта</a><a class="lnk" href="#plants">Что сажать</a><a class="lnk" href="#how">Как работает</a><a class="lnk" href="#result">До и после</a><a class="btn pollen sm" href="#residents">Загрузить фото</a>
+    </nav>
+  </div>
+</header>
+<div class="wrap">
+
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Abai Bol Hackathon 2026 · Кейс 3 · Алматы</p>
+      <h1>Город зелёный, но <em>голодный</em> для пчёл</h1>
+      <p class="lead">Дрон, машина с камерой, уличные панорамы и жители присылают снимки. ИИ распознаёт каждое дерево, сверяет цветение с сезоном и показывает, где и что посадить, чтобы корм для опылителей был с марта по октябрь.</p>
+      <div class="cta-row"><a class="btn pollen lg" href="#map">Открыть карту района</a><a class="btn lg" href="#residents">Проверить фото улицы</a></div>
+      <div class="kpis" id="kpis">
+        <div class="kpi"><b>…</b><span>загружаю карту</span></div><div class="kpi"><b>…</b><span>&nbsp;</span></div>
+        <div class="kpi"><b>…</b><span>&nbsp;</span></div><div class="kpi"><b>…</b><span>&nbsp;</span></div>
+      </div>
+      <p class="demo-flag"><i></i>Карта центра Алматы из OpenStreetMap. Виды деревьев и точки съёмки в прототипе смоделированы.</p>
+    </div>
+    <figure class="hero-vis">
+      <button class="live" id="replay" type="button" disabled><i></i>Демо-облёт</button>
+      <svg class="mapsvg herosvg" id="hero-svg" viewBox="0 0 560 400" role="img" aria-label="Дрон облетает парк 28 панфиловцев, за ним проявляется слой анализа"><text class="loading" x="280" y="200">Готовлю облёт…</text></svg>
+      <figcaption><span>Парк 28 панфиловцев: пчёлы летят к цветущим деревьям и разворачиваются над пустыми зонами</span><span id="hud" class="mono"></span></figcaption>
+    </figure>
+  </section>
+
+  <section class="app" id="map">
+    <div class="mapbox">
+      <div class="mapbar">
+        <h3>Центр Алматы · 2,6 × 1,9 км</h3>
+        <div class="ctrls">
+          <div class="season">
+            <label for="month">Сезон</label>
+            <button class="icon-btn" id="play" aria-label="Прокрутить год">▶</button>
+            <input type="range" id="month" min="1" max="12" step="1" value="8">
+            <output id="month-out" for="month">август · лето</output>
+          </div>
+          <div class="seg" role="group" aria-label="Вид карты"><button id="v2d" aria-pressed="true">2D</button><button id="v3d" aria-pressed="false">3D</button></div>
+        </div>
+      </div>
+      <div class="mapwrap" id="mapwrap" data-season="summer">
+        <svg class="mapsvg" id="svg" viewBox="0 0 1297 945" role="img" aria-label="Карта центра Алматы с деревьями, точками съёмки и рекомендациями"><text class="loading" x="648" y="472">Загружаю карту Алматы…</text></svg>
+        <div class="sbadge" id="sbadge" aria-live="polite"><b id="sb-m">Август</b><span id="sb-s">лето</span></div>
+        <div class="deck" id="view3d" hidden><div class="deck-msg" id="deck-msg">Загружаю 3D…</div></div>
+        <div class="wave3d" id="wave3d" aria-hidden="true"></div>
+        <div class="zoom" id="zoomctl">
+          <button id="zin" aria-label="Приблизить">+</button>
+          <button id="zout" aria-label="Отдалить">−</button>
+          <button id="zreset" aria-label="Показать весь район">⤢</button>
+        </div>
+        <span class="maphint" id="maphint">Колесо мыши: масштаб · перетаскивание: сдвиг</span>
+      </div>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--t3)"></i>высокая ценность для пчёл</span>
+        <span><i class="dot" style="background:var(--t2)"></i>средняя</span>
+        <span><i class="dot" style="background:var(--t1)"></i>низкая</span>
+        <span><i class="dot" style="background:var(--t0)"></i>бесполезно (тополь, карагач, ясень, хвойные)</span>
+        <span><i class="dot" style="background:var(--violet)"></i>рекомендация / фото жителя</span>
+        <span><i class="dot" style="background:var(--bad);opacity:.5"></i>нет корма в выбранный месяц</span>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <div class="card">
+        <h3>Слои</h3>
+        <div class="layers">
+          <label><input type="checkbox" id="L-heat" checked> Корм по сезону</label>
+          <label><input type="checkbox" id="L-trees" checked> Деревья (ИИ)</label>
+          <label><input type="checkbox" id="L-drone" checked> Съёмка с дрона</label>
+          <label><input type="checkbox" id="L-car"> Фото из машины</label>
+          <label><input type="checkbox" id="L-pano"> Готовые панорамы</label>
+          <label><input type="checkbox" id="L-cit" checked> Фото жителей</label>
+          <label><input type="checkbox" id="L-recs" checked> Рекомендации</label>
+        </div>
+      </div>
+      <div class="card bloom">
+        <h3>Цветение полезных деревьев за год</h3>
+        <svg id="bloom" viewBox="0 0 300 110" aria-label="Число цветущих полезных деревьев по месяцам"></svg>
+        <p class="bloom-note" id="bloom-note"></p>
+      </div>
+      <div class="card detail" id="detail">
+        <p class="hint">Нажмите на дерево, точку съёмки или фиолетовую метку рекомендации, чтобы увидеть, что распознал ИИ.</p>
+      </div>
+      <div class="card">
+        <h3>Где сажать в первую очередь</h3>
+        <ol class="recs" id="recs"></ol>
+        <div id="report-wrap" hidden>
+          <div class="row"><button class="btn primary" id="report-btn">Отчёт для акимата (ИИ)</button></div>
+          <div class="report" id="report"></div>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <section class="sec" id="plants">
+    <div class="sec-head">
+      <p class="eyebrow">Что сажать</p>
+      <h2>Медоносы, которые ИИ подбирает для центра Алматы</h2>
+      <p>Местные и проверенные в городе растения. Красным отмечены месяцы, когда пчёлам в районе сейчас нечего есть: именно их закрывают рекомендации.</p>
+    </div>
+    <div class="pgrid" id="pgrid"></div>
+  </section>
+
+  <section class="sec" id="how">
+    <div class="sec-head">
+      <p class="eyebrow">Как это работает</p>
+      <h2>От снимка до цветущей улицы</h2>
+      <p>Прокрутите вниз: четыре шага, через которые проходит каждый снимок.</p>
+    </div>
+    <div class="story">
+      <div class="story-vis" aria-hidden="true">
+        <div class="stage" id="stage"></div>
+        <div class="prog"><i id="prog"></i></div>
+      </div>
+      <div class="story-steps" id="steps">
+        <article class="story-step active" data-i="0">
+          <span class="no">ШАГ 1 · СБОР ДАННЫХ</span>
+          <h3>Четыре источника снимков</h3>
+          <p>Дрон облетает район и видит дворы сверху. Машина с камерой снимает кадр каждые 15–25 м с GPS-меткой. Готовые уличные панорамы закрывают остальные улицы. Жители присылают фото туда, куда не проехать, и получают баллы.</p>
+          <div class="mini" data-mini="0"></div>
+        </article>
+        <article class="story-step" data-i="1">
+          <span class="no">ШАГ 2 · АНАЛИЗ ИИ</span>
+          <h3>Распознаём каждое дерево</h3>
+          <p>Компьютерное зрение находит деревья на снимке, определяет вид и состояние: здоровое, сухие ветки, повреждено. Каждое дерево получает координаты и оценку пользы для опылителей.</p>
+          <div class="mini" data-mini="1"></div>
+        </article>
+        <article class="story-step" data-i="2">
+          <span class="no">ШАГ 3 · РЕКОМЕНДАЦИИ</span>
+          <h3>Закрываем пустые месяцы</h3>
+          <p>Сверяем цветение с календарём. В центре Алматы деревья отцветают к августу, и до октября пчёлам нечего есть. Подбираем местные медоносы именно на эти месяцы: иссоп, эхинацею, астру, фацелию.</p>
+          <div class="mini" data-mini="2"></div>
+        </article>
+        <article class="story-step" data-i="3">
+          <span class="no">ШАГ 4 · РЕЗУЛЬТАТ</span>
+          <h3>Улица, где цветёт весь сезон</h3>
+          <p>Липы и софора вместо сухих карагачей, клумбы вдоль арыка, тень на тротуаре. Город получает конкретный план посадок, а пчёлы корм с марта по октябрь.</p>
+          <div class="mini" data-mini="3"></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="result">
+    <div class="sec-head">
+      <p class="eyebrow">До и после</p>
+      <h2>Та же улица после посадок по рекомендации ИИ</h2>
+      <p>Двигайте ползунок: слева улица сейчас, справа после замены сухих деревьев и посадки медоносов вдоль арыка.</p>
+    </div>
+    <div class="ba" id="ba">
+      <div class="layer before" id="ba-before"></div>
+      <div class="layer after" id="ba-after"></div>
+      <div class="handle"></div>
+      <span class="tag l">Сейчас</span><span class="tag r">После посадок</span>
+      <input type="range" id="ba-range" min="0" max="100" value="50" aria-label="Сравнение до и после">
+    </div>
+    <div class="ba-stats">
+      <div><b>−4°C</b><span>воздух в тени деревьев летом</span></div>
+      <div><b>8 мес.</b><span>корма для пчёл подряд: с марта по октябрь</span></div>
+      <div><b>5 из 5</b><span>деревьев полезны опылителям вместо 1 из 5</span></div>
+    </div>
+    <p class="fine">Температура: оценка для иллюстрации; исследования городской тени дают снижение температуры воздуха на 2–4°C и поверхности асфальта до 10–15°C.</p>
+  </section>
+
+  <section class="sec" id="residents">
+    <div class="sec-head">
+      <p class="eyebrow">Жителям</p>
+      <h2>Сфотографируйте свою улицу и получите баллы</h2>
+      <p>Загрузите фото двора, улицы или сквера. ИИ просканирует снимок, отметит деревья и их состояние, подскажет, что посадить. Баллы обмениваются на призы партнёров.</p>
+    </div>
+    <div class="res-grid">
+      <div class="card">
+        <h3>Анализ фото</h3>
+        <div class="scanbox" id="scanbox" hidden><div class="media" id="media"></div><div class="beam"></div><div class="boxes" id="boxes"></div></div>
+        <label class="drop" id="drop" for="photo">
+          <input class="sr" type="file" id="photo" accept="image/jpeg,image/png,image/webp">
+          <span id="drop-text">Перетащите фото сюда или нажмите, чтобы выбрать</span>
+        </label>
+        <div class="row">
+          <button class="btn primary" id="analyze" disabled>Анализировать фото</button>
+          <button class="btn" id="demo">Показать пример сканирования</button>
+        </div>
+        <p class="note" id="ai-status">Проверяю, доступен ли ИИ-анализ…</p>
+        <div class="result" id="result" hidden></div>
+      </div>
+      <div class="card wallet">
+        <h3>Мои баллы</h3>
+        <div class="bal"><b id="points">0</b><span class="hint">баллов · демо-счёт</span></div>
+        <div class="rules">
+          <span>Фото улицы или двора</span><span>+10</span>
+          <span>Каждое распознанное дерево</span><span>+5</span>
+          <span>Фото в «белом пятне» карты</span><span>×2</span>
+          <span>Подтверждённая посадка медоноса</span><span>+50</span>
+        </div>
+        <h3>Обменять баллы</h3>
+        <ul class="shop" id="shop"></ul>
+        <ul class="history" id="history"></ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div>
+      <div class="brand"><svg width="24" height="24" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2l10.4 6v12L14 26 3.6 20V8z" fill="var(--pollen)"/><circle cx="14" cy="14" r="4.5" fill="var(--ink)"/></svg>Pollinator City</div>
+      <p class="meta">Abai Bol Hackathon 2026 · Кейс 3</p>
+    </div>
+    <div>
+      <p>Улицы, здания, парки, реки и положения деревьев: © участники OpenStreetMap, лицензия ODbL. Виды деревьев, точки съёмки, фото жителей и баллы в прототипе сгенерированы для демонстрации. Анализ загруженного фото выполняет ИИ, если он доступен в этом окне. 3D-карта: deck.gl. Фото растений: Wikimedia Commons, автор и лицензия подписаны на каждом снимке.</p>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+let seed=20261130;
+const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646;};
+const MS=[3,4,5,6,7,8,9,10], ALLM=[1,2,3,4,5,6,7,8,9,10,11,12];
+const MN={1:'янв',2:'фев',3:'мар',4:'апр',5:'май',6:'июн',7:'июл',8:'авг',9:'сен',10:'окт',11:'ноя',12:'дек'};
+const MNF={1:'январь',2:'февраль',3:'март',4:'апрель',5:'май',6:'июнь',7:'июль',8:'август',9:'сентябрь',10:'октябрь',11:'ноябрь',12:'декабрь'};
+const MNP={1:'январе',2:'феврале',3:'марте',4:'апреле',5:'мае',6:'июне',7:'июле',8:'августе',9:'сентябре',10:'октябре',11:'ноябре',12:'декабре'};
+const season=m=>m===12||m<=2?'winter':m<=5?'spring':m<=8?'summer':'autumn';
+const SEAS={winter:'зима',spring:'весна',summer:'лето',autumn:'осень'};
+const SP={
+  topol:{n:'Тополь',v:0,b:[4]}, karagach:{n:'Карагач',v:0,b:[3,4]}, bereza:{n:'Берёза',v:0,b:[4,5]},
+  el:{n:'Ель тянь-шаньская',v:0,b:[]}, sosna:{n:'Сосна',v:0,b:[]}, yasen:{n:'Ясень',v:0,b:[4]},
+  dub:{n:'Дуб',v:1,b:[5]}, klen:{n:'Клён',v:1,b:[4,5]}, iva:{n:'Ива',v:2,b:[3,4]},
+  abrikos:{n:'Урюк (абрикос)',v:2,b:[3,4]}, yablonya:{n:'Яблоня',v:2,b:[4,5]}, kashtan:{n:'Каштан',v:2,b:[5]},
+  akaciya:{n:'Акация белая',v:3,b:[5,6]}, lipa:{n:'Липа',v:3,b:[6,7]}, sofora:{n:'Софора японская',v:3,b:[7,8]}
+};
+const HT={topol:24,karagach:14,bereza:14,el:16,sosna:16,yasen:16,dub:16,klen:12,iva:8,abrikos:6,yablonya:6,kashtan:13,akaciya:12,lipa:15,sofora:12};
+const CONIF=new Set(['el','sosna']);
+const VLAB=['нет пользы','низкая','средняя','высокая'];
+const CTX=['отдельное дерево','аллея вдоль улицы и арыка','зелёный массив'];
+const DIST=[
+  [['lipa',12],['kashtan',12],['klen',14],['karagach',14],['el',12],['yablonya',10],['abrikos',8],['akaciya',8],['topol',10]],
+  [['karagach',26],['topol',18],['klen',14],['yasen',10],['akaciya',8],['lipa',8],['kashtan',6],['bereza',4],['sofora',3],['abrikos',3]],
+  [['dub',14],['el',14],['sosna',8],['bereza',10],['klen',12],['yasen',10],['lipa',10],['kashtan',6],['topol',8],['yablonya',4],['iva',4]]
+];
+const PLANTS=[
+  {n:'Крокус',k:'krokus',m:[3],t:'луковичные',d:'первый корм после зимы, цветёт прямо в газоне'},
+  {n:'Ива козья',k:'iva_koz',m:[3,4],t:'дерево',d:'пыльца ранней весной, когда больше ничего не цветёт'},
+  {n:'Акация белая',k:'akaciya',m:[5,6],t:'дерево',d:'медонос, переносит жару и сухость'},
+  {n:'Эспарцет',k:'esparcet',m:[5,6,7],t:'газон',d:'цветущий газон вместо стриженого'},
+  {n:'Липа мелколистная',k:'lipa',m:[6,7],t:'дерево',d:'главный городской медонос, даёт тень'},
+  {n:'Шалфей',k:'shalfey',m:[6,7,8],t:'клумба',d:'неприхотлив, цветёт всё лето'},
+  {n:'Чабрец',k:'chabrec',m:[6,7,8],t:'бордюр',d:'низкий бордюр вдоль тротуаров и арыков'},
+  {n:'Фацелия',k:'facelia',m:[6,7,8,9],t:'газон',d:'один из лучших медоносов, быстро растёт'},
+  {n:'Софора японская',k:'sofora',m:[7,8],t:'дерево',d:'цветёт в июле–августе, когда липа отцвела'},
+  {n:'Иссоп',k:'issop',m:[7,8,9],t:'клумба',d:'закрывает конец лета, засухоустойчив'},
+  {n:'Эхинацея',k:'ehinaceya',m:[7,8,9],t:'клумба',d:'яркая многолетняя клумба до сентября'},
+  {n:'Астра кустарниковая',k:'astra',m:[9,10],t:'клумба',d:'последний корм перед зимовкой'}
+];
+const PH=k=>'img/'+k+'.jpg';
+/* фото: Wikimedia Commons, автор и лицензия */
+const CREDITS={"topol":["Kenraiz","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Populus_nigra_kz1.jpg"],"karagach":["Tiarescott","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Image-Ulmus_pumila_(Ulmus_gobicus)_in_Gobi_Desert.jpg"],"bereza":["Percita at Flickr","CC BY-SA 2.0","https://commons.wikimedia.org/wiki/File:Betula_pendula_Finland.jpg"],"el":["Ivar Leidus","CC BY-SA 3.0 ee","https://commons.wikimedia.org/wiki/File:Kuusk_Keila-Paldiski_rdt_%C3%A4%C3%A4res.jpg"],"sosna":["Mickaël Delcey (Silverkey)","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Skuleskogen_pine.jpg"],"yasen":["Wikimedia Commons","CC BY 2.5","https://commons.wikimedia.org/wiki/File:Fraxinus_excelsior.jpg"],"dub":["Wikimedia Commons","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Quercus_robur.jpg"],"klen":["Martin Bobka (= Martin120)","CC BY-SA 2.5","https://commons.wikimedia.org/wiki/File:Spitz-Ahorn(mbo).jpg"],"iva":["MPF","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Salix_alba_leaves.jpg"],"abrikos":["Fir0002","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Apricots.jpg"],"yablonya":["Łukasz Szczurowski","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Malus_sieversii.jpg"],"kashtan":["Ввласенко","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Chestnut_inflorescence_(A%C3%A9sculus_hippoc%C3%A1stanum).jpg"],"akaciya":["Pollinator at English Wikipedia","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Robina9146.JPG"],"lipa":["Wikimedia Commons","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Tilia-cordata2.JPG"],"sofora":["Jean-Pol GRANDMONT","CC BY 3.0","https://commons.wikimedia.org/wiki/File:Sophora_japonica_JPG2Aa.jpg"],"krokus":["Generalrelative","CC BY-SA 4.0","https://commons.wikimedia.org/wiki/File:Crocus_vernus_with_bee.jpg"],"iva_koz":["Trougnouf (Benoit Brummer)","CC BY 4.0","https://commons.wikimedia.org/wiki/File:Waterwilg_(DSC_2539).jpg"],"esparcet":["javier martin","Public domain","https://commons.wikimedia.org/wiki/File:Onobrychis_viciifolia_Inflorescence_11April2009_CampoCalatrava.jpg"],"shalfey":["C T Johansson","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Salvia_nemorosa-IMG_3624.jpg"],"chabrec":["Wikimedia Commons","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Thymus_serpyllum1.jpg"],"facelia":["Hayden Soloviev","CC BY 4.0","https://commons.wikimedia.org/wiki/File:Phacelia_tanacetifolia_in_bloom,_Souris,_PEI,_July_2025.jpg"],"issop":["Robert Flogaus-Faust","CC BY 4.0","https://commons.wikimedia.org/wiki/File:Hyssopus_officinalis_2_RF.jpg"],"ehinaceya":["Eric Hunt","CC BY-SA 4.0","https://commons.wikimedia.org/wiki/File:Echinacea_purpurea_Grandview_Prairie.jpg"],"astra":["Pete Grannis","CC BY 4.0","https://commons.wikimedia.org/wiki/File:Symphyotrichum_dumosum_105952922.jpg"]};
+const credit=k=>{const c=CREDITS[k];if(!c)return '';const e=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  return `<figcaption>Фото: ${/^https:\/\//.test(c[2])?`<a href="${e(c[2])}" target="_blank" rel="noopener">${e(c[0])}</a>`:e(c[0])}, ${e(c[1])}</figcaption>`;};
+const pick=d=>{const t=d.reduce((s,x)=>s+x[1],0);let r=rnd()*t;for(const [k,w] of d){if((r-=w)<0)return k;}return d[0][0];};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const monthsTxt=ms=>{if(!ms.length)return '—';const out=[];let s=ms[0],p=ms[0];for(let i=1;i<=ms.length;i++){if(ms[i]===p+1){p=ms[i];continue;}out.push(s===p?MN[s]:MN[s]+'–'+MN[p]);s=p=ms[i];}return out.join(', ');};
+const inPoly=(x,y,f)=>{let c=false;const n=f.length/2;for(let i=0,j=n-1;i<n;j=i++){const xi=f[2*i],yi=f[2*i+1],xj=f[2*j],yj=f[2*j+1];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c;}return c;};
+
+/* ---------- иллюстрация улицы (для скана, истории и до/после) ---------- */
+const DEMO_BOXES=[
+  {label:'Тополь',state:'здоров',v:0,box:[80,80,60,268]},
+  {label:'Карагач',state:'здоров',v:0,box:[205,170,130,178]},
+  {label:'Тополь',state:'здоров',v:0,box:[400,80,60,268]},
+  {label:'Карагач',state:'сухие ветки',v:0,box:[524,136,140,212]},
+  {label:'Акация белая',state:'цветёт',v:3,box:[660,158,138,190]}
+];
+function scene(after,u){
+  const T=(x,w,y1)=>`<rect x="${x-w/2}" y="${y1}" width="${w}" height="${348-y1}" fill="#6B5A48"/>`;
+  const dots=(cx,cy,rx,ry,n,col,r)=>{let s='',k=7;for(let i=0;i<n;i++){k=(k*37+11)%97;const a=k/97*6.283,d=((k*13)%97)/97;s+=`<circle cx="${(cx+Math.cos(a)*rx*d).toFixed(1)}" cy="${(cy+Math.sin(a)*ry*d).toFixed(1)}" r="${r}" fill="${col}"/>`;}return s;};
+  const poplar=x=>T(x,8,200)+`<ellipse cx="${x}" cy="190" rx="27" ry="108" fill="#557A43"/><ellipse cx="${x-8}" cy="168" rx="10" ry="70" fill="#6A9152" opacity=".7"/>`;
+  const karagach=(x,dry)=>T(x,12,240)+`<circle cx="${x}" cy="235" r="62" fill="${dry?'#8C9B66':'#668A4E'}"/><circle cx="${x-25}" cy="215" r="34" fill="${dry?'#9AA870':'#759A5A'}"/>`+(dry?`<circle cx="${x+22}" cy="212" r="17" fill="#C5CCAE"/><circle cx="${x+32}" cy="252" r="12" fill="#C5CCAE"/><path d="M${x+18} 192 l38 -48 M${x+36} 168 l22 -6 M${x-22} 188 l-26 -42 M${x+40} 228 l30 -14" stroke="#7A6A5A" stroke-width="5" stroke-linecap="round" fill="none"/>`:'');
+  const akaciya=x=>T(x,10,240)+`<circle cx="${x-30}" cy="240" r="40" fill="#7FA35C"/><circle cx="${x+25}" cy="235" r="42" fill="#76994F"/><circle cx="${x}" cy="205" r="45" fill="#86AE63"/>`+dots(x,225,60,50,22,'#FFFFFF',4);
+  const lipa=x=>T(x,12,250)+`<ellipse cx="${x}" cy="222" rx="72" ry="86" fill="#5F9449"/><ellipse cx="${x-20}" cy="200" rx="40" ry="50" fill="#6FA556"/>`+dots(x,222,62,74,26,'#F2D45C',3.6);
+  const sofora=x=>T(x,11,255)+`<ellipse cx="${x}" cy="232" rx="78" ry="70" fill="#6FA055"/><ellipse cx="${x+18}" cy="214" rx="42" ry="38" fill="#7DB063"/>`+dots(x,232,70,60,26,'#F4EFC8',3.6);
+  const bed=(x0,x1)=>{let s=`<rect x="${x0}" y="316" width="${x1-x0}" height="18" rx="9" fill="#5E9A4C"/>`;const c=['#8A6BD1','#5B7FD6','#E07AA8','#F2C230','#8A6BD1'];for(let x=x0+8,i=0;x<x1-6;x+=11,i++)s+=`<circle cx="${x}" cy="${314-(i%3)*3}" r="4.2" fill="${c[i%5]}"/>`;return s;};
+  const bee=(x,y)=>`<g transform="translate(${x},${y})"><ellipse rx="6" ry="4.5" fill="#F2C230"/><path d="M-2 -4.4v8.8M2 -4.4v8.8" stroke="#2A2A2A" stroke-width="1.6"/><ellipse cx="-1" cy="-6" rx="4" ry="3" fill="#FFFFFF" opacity=".85"/><ellipse cx="3" cy="-6" rx="3.5" ry="2.6" fill="#FFFFFF" opacity=".85"/></g>`;
+  const bld=[[0,150,170,'#D8CDBB'],[150,330,140,'#C9C3B6'],[330,470,185,'#D3C6B0'],[470,640,150,'#C4BFB4'],[640,800,175,'#D6CCBD']];
+  let s=`<svg viewBox="0 0 800 450" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sky${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFDDF2"/><stop offset="1" stop-color="#EAF4FA"/></linearGradient></defs>`;
+  s+=`<rect width="800" height="450" fill="url(#sky${u})"/>`;
+  s+=`<polygon points="0,200 90,120 160,150 250,78 340,140 430,92 520,150 610,88 700,132 800,104 800,240 0,240" fill="#9DB2C3"/><polygon points="250,78 228,98 244,96 258,104 272,96" fill="#F4F7FA"/><polygon points="610,88 590,106 606,104 620,110 632,102" fill="#F4F7FA"/><polygon points="430,92 414,108 428,106 442,112" fill="#F4F7FA"/>`;
+  bld.forEach(([x0,x1,y,c])=>{s+=`<rect x="${x0}" y="${y}" width="${x1-x0}" height="${330-y}" fill="${c}"/>`;for(let wx=x0+14;wx<x1-14;wx+=26)for(let wy=y+18;wy<300;wy+=30)s+=`<rect x="${wx}" y="${wy}" width="12" height="16" fill="#9FB4C2" opacity=".75"/>`;});
+  s+=`<rect y="316" width="800" height="16" fill="${after?'#7DAF5A':'#A8A46E'}"/><rect y="332" width="800" height="20" fill="#CFCBC2"/><rect y="352" width="800" height="9" fill="${after?'#6FA3BE':'#A39C8E'}"/><rect y="361" width="800" height="89" fill="#5F6266"/>`;
+  for(let x=20;x<800;x+=70)s+=`<rect x="${x}" y="404" width="36" height="4" fill="#E9E9E9"/>`;
+  const xs=[110,270,430,590,730];
+  if(after){xs.forEach((x,i)=>s+=`<ellipse cx="${x+10}" cy="${380}" rx="${i===4?60:78}" ry="16" fill="#000" opacity=".2"/>`);}
+  else{s+=`<ellipse cx="120" cy="372" rx="26" ry="7" fill="#000" opacity=".15"/><ellipse cx="440" cy="372" rx="26" ry="7" fill="#000" opacity=".15"/><ellipse cx="275" cy="378" rx="50" ry="12" fill="#000" opacity=".15"/><ellipse cx="735" cy="378" rx="50" ry="12" fill="#000" opacity=".15"/>`;}
+  if(after){s+=lipa(110)+sofora(270)+lipa(430)+sofora(590)+akaciya(730);s+=bed(150,225)+bed(320,385)+bed(480,540)+bed(640,675);s+=bee(205,290)+bee(360,300)+bee(520,286)+bee(150,230)+bee(470,250);}
+  else{s+=poplar(110)+karagach(270)+poplar(430)+karagach(590,true)+akaciya(730);}
+  const tb=after?['Воздух в тени +34°C','Асфальт +40°C']:['Воздух +38°C','Асфальт +52°C'];
+  s+=`<g font-family="Manrope,Segoe UI,sans-serif"><rect x="16" y="16" width="190" height="56" rx="10" fill="#FFFFFF" opacity=".9"/><text x="30" y="40" font-size="16" font-weight="700" fill="${after?'#2E8B57':'#C24E36'}">${tb[0]}</text><text x="30" y="61" font-size="13" fill="#56675E">${tb[1]} · июль, 15:00</text>`;
+  if(after)s+=`<rect x="680" y="16" width="104" height="56" rx="12" fill="#2E8B57"/><text x="732" y="53" font-size="26" font-weight="800" fill="#FFFFFF" text-anchor="middle">−4°C</text>`;
+  s+=`</g></svg>`;return s;
+}
+function boxesHTML(list,pct){
+  return list.map((o,i)=>{const b=o.box;const[x,y,w,h]=pct?b:[b[0]/8,b[1]/4.5,b[2]/8,b[3]/4.5];
+    const st=String(o.state||'');const cls=/сух|повр|бол|аварий|мёртв|мертв/i.test(st)?'warn':Number(o.v)>=2?'good':'';
+    return `<div class="bx in ${cls}${x+w>78?' rt':''}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%;animation-delay:${(i*.22).toFixed(2)}s"><span>${esc(o.label)} · ${esc(st)}</span></div>`;}).join('');
+}
+
+/* ---------- состояние карты ---------- */
+let D,W=1297,H=945,trees,carPts,panoPts,cits,cells,recs,district,dmax,gapMonths,DR,treeEls,park,month=8,showFn=null,deckInst=null,layers3D=null,growFn=null;
+const svg=$('svg'),wrapEl=$('mapwrap');
+
+function init(data){
+  D=data;W=D.W;H=D.H;const CS=D.CS,R=90;
+  const LAT0=D.bbox[2],LON0=D.bbox[1];
+  const coord=(x,y)=>(LAT0-y*D.scale/111132).toFixed(5)+', '+(LON0+x*D.scale/81068).toFixed(5);
+  const toLL=(x,y)=>[LON0+x*D.scale/81068,LAT0-y*D.scale/111132];
+  const sname=i=>i>=0&&D.names[i]?D.names[i]:'';
+
+  trees=D.trees.map(([x,y,c],i)=>({id:i,x,y,ctx:c,s:pick(DIST[c])}));
+  carPts=D.car.map(([x,y,n],i)=>({x,y,n,f:20400+i}));
+  panoPts=D.pano.map(([x,y,n],i)=>({x,y,n,f:'P-'+(5100+i)}));
+  park=D.parks.slice().sort((a,b)=>b.a-a.a).find(p=>/панфилов/i.test(p.n))||D.parks[0];
+  DR={x:Math.max(0,park.cx-260),y:Math.max(0,park.cy-200),w:520,h:400};
+  const near=(pts,step)=>{const g=new Map();pts.forEach(p=>{const k=Math.floor(p.x/step)+':'+Math.floor(p.y/step);(g.get(k)||g.set(k,[]).get(k)).push(p);});
+    return (x,y,r)=>{const cx=Math.floor(x/step),cy=Math.floor(y/step);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=g.get((cx+a)+':'+(cy+b));if(l)for(const p of l)if(Math.hypot(p.x-x,p.y-y)<r)return p;}return null;};};
+  const nearCar=near(carPts,30),nearPano=near(panoPts,30);
+  const inDR=t=>t.x>=DR.x&&t.x<=DR.x+DR.w&&t.y>=DR.y&&t.y<=DR.y+DR.h;
+  trees.forEach(t=>{t.src=[];if(inDR(t))t.src.push('drone');const c=nearCar(t.x,t.y,22);if(c){t.src.push('car');t.street=c.n;}const p=nearPano(t.x,t.y,22);if(p){t.src.push('pano');if(t.street==null)t.street=p.n;}
+    if(rnd()<.05)t.src.push('citizen');if(!t.src.length)t.src.push('pano');t.conf=Math.round(72+rnd()*26);
+    t.park=-1;for(let i=0;i<D.parks.length;i++){const p=D.parks[i];if(inPoly(t.x,t.y,p.poly)&&(t.park<0||p.a<D.parks[t.park].a))t.park=i;}});
+  const gviAt=(x,y)=>{let c=0;for(const t of trees)if(Math.abs(t.x-x)<35&&Math.abs(t.y-y)<35)c++;return Math.min(86,Math.round(5+c*4+rnd()*6));};
+  carPts.forEach(p=>p.g=gviAt(p.x,p.y));panoPts.forEach(p=>p.g=gviAt(p.x,p.y));
+  cits=trees.filter(t=>t.src.includes('citizen')).map((t,i)=>({x:t.x+4,y:t.y-7,tree:t.id,pts:15,day:(i%27)+1}));
+
+  const cols=Math.ceil(W/CS);
+  cells=D.cells.map(([road,ni,pi,wet],i)=>({x:(i%cols)*CS,y:Math.floor(i/cols)*CS,road,ni,pi,wet,f:{},green:0,useful:0,poorN:0}));
+  cells.forEach(c=>{c.cx=c.x+CS/2;c.cy=c.y+CS/2;MS.forEach(m=>c.f[m]=0);});
+  const tg=new Map();trees.forEach(t=>{const k=Math.floor(t.x/CS)+':'+Math.floor(t.y/CS);(tg.get(k)||tg.set(k,[]).get(k)).push(t);});
+  const span=Math.ceil(R/CS);
+  cells.forEach(c=>{const gx=Math.floor(c.cx/CS),gy=Math.floor(c.cy/CS);
+    for(let a=-span;a<=span;a++)for(let b=-span;b<=span;b++){const l=tg.get((gx+a)+':'+(gy+b));if(!l)continue;
+      for(const t of l){if(Math.hypot(t.x-c.cx,t.y-c.cy)>R)continue;c.green++;const sp=SP[t.s];if(sp.v>=2)c.useful++;if(sp.v===0)c.poorN++;if(sp.v>=1)sp.b.forEach(m=>{if(m in c.f)c.f[m]+=sp.v;});}}});
+  district={};ALLM.forEach(m=>district[m]=trees.filter(t=>SP[t.s].v>=2&&SP[t.s].b.includes(m)).length);
+  dmax=Math.max(...MS.map(m=>district[m]));
+  gapMonths=MS.filter(m=>district[m]<dmax*.12);
+  const usefulShare=Math.round(trees.filter(t=>SP[t.s].v>=2).length/trees.length*100);
+  const greenCells=cells.filter(c=>c.green>=12);
+  const hungryShare=Math.round(greenCells.filter(c=>c.useful/c.green<.2).length/Math.max(1,greenCells.length)*100);
+
+  const cand=cells.filter(c=>!c.wet&&c.cx>40&&c.cx<W-40&&c.cy>40&&c.cy<H-40&&c.road<70).map(c=>{
+    const gaps=MS.filter(m=>c.f[m]<1);const hungry=c.green>=12&&c.useful/c.green<.2;
+    return {c,gaps,hungry,score:gaps.length+(hungry?2.5:0)+(c.green<5?1:0)+(c.pi>=0?.8:0)+rnd()*.3};
+  }).sort((a,b)=>b.score-a.score);
+  recs=[];const used={};
+  for(const k of cand){
+    if(recs.length>=8)break;
+    if(recs.some(r=>Math.hypot(r.x-k.c.cx,r.y-k.c.cy)<200))continue;
+    const left=new Set(k.gaps),chosen=[];
+    for(let n=0;n<3&&left.size;n++){let best=null,bs=0;
+      for(const p of PLANTS){if(chosen.includes(p))continue;const hit=p.m.filter(m=>left.has(m)).length;if(!hit)continue;const s=hit+(p.t==='дерево'&&k.c.useful<3?.5:0)-.9*(used[p.n]||0)+rnd()*.4;if(best===null||s>bs){bs=s;best=p;}}
+      if(!best)break;chosen.push(best);used[best.n]=(used[best.n]||0)+1;best.m.forEach(m=>left.delete(m));}
+    const st=sname(k.c.ni);
+    const place=k.c.pi>=0?'в парке: '+D.parks[k.c.pi].n:k.c.road<14&&st?'вдоль улицы: '+st:st?'во дворе у: '+st:'во дворе';
+    recs.push({x:k.c.cx,y:k.c.cy,gaps:k.gaps,plants:chosen,closed:k.gaps.filter(m=>!left.has(m)),place,short:k.c.pi>=0?D.parks[k.c.pi].n:st||'двор',hungry:k.hungry,replace:k.c.poorN>=8,cell:k.c});
+  }
+
+  $('kpis').innerHTML=[
+    [trees.length.toLocaleString('ru-RU'),'деревьев на карте района',''],
+    [usefulShare+'%','из них полезны для пчёл',usefulShare<40?'warn':''],
+    [monthsTxt(gapMonths),'кормовой разрыв в районе','warn'],
+    [hungryShare+'%','зелёных зон «голодные»','warn']
+  ].map(([b,s,c])=>`<div class="kpi ${c}"><b>${b}</b><span>${s}</span></div>`).join('');
+
+  /* карта 2D */
+  const heatRect=(c,m)=>{const v=c.f[m];const k=v<=0?0:v<3?1:v<8?2:3;return `<rect class="h${k}" x="${c.x}" y="${c.y}" width="${CS}" height="${CS}"/>`;};
+  let h=`<defs><linearGradient id="waveG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--wave);stop-opacity:0"/><stop offset=".55" style="stop-color:var(--wave);stop-opacity:.6"/><stop offset="1" style="stop-color:var(--wave);stop-opacity:0"/></linearGradient><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="var(--violet)" stroke-width="1" opacity=".22"/></pattern></defs>`;
+  h+=`<path class="pa" d="${D.parksAll}"/><path class="gr" d="${D.green}"/><path class="wa" d="${D.water}"/>`;
+  h+=D.rivers.map(r=>`<path class="rv" d="${r.d}" stroke-width="${r.w}"/>`).join('');
+  h+=['service','ped','minor','major'].map(k=>`<path class="rd ${k}" d="${D.roads[k]}"/>`).join('');
+  h+=`<path class="bl" d="${D.bld}"/>`;
+  const wDelay=y=>reduce?0:Math.round((1-y/H)*900);
+  h+=`<g id="g-heat">${cells.map((c,i)=>c.wet?'':`<rect class="hc" data-c="${i}" x="${c.x}" y="${c.y}" width="${CS}" height="${CS}" style="transition-delay:${wDelay(c.y)}ms"/>`).join('')}</g>`;
+  h+=`<rect id="wave" x="0" y="${H}" width="${W}" height="300" fill="url(#waveG)" pointer-events="none"/>`;
+  h+=`<g id="g-drone"><rect class="dr" x="${DR.x}" y="${DR.y}" width="${DR.w}" height="${DR.h}" rx="4" data-k="drone" data-i="0"/><text class="lbl" x="${DR.x+6}" y="${DR.y+DR.h-8}" style="fill:var(--violet)">Дрон · 12 июл · 0,8 км²</text></g>`;
+  h+=`<g id="g-car">${carPts.map((p,i)=>`<circle class="car" cx="${p.x}" cy="${p.y}" r="2" data-k="car" data-i="${i}"/>`).join('')}</g>`;
+  h+=`<g id="g-pano">${panoPts.map((p,i)=>`<rect class="pano" x="${p.x-3}" y="${p.y-3}" width="6" height="6" data-k="pano" data-i="${i}"/>`).join('')}</g>`;
+  h+=`<g id="g-trees">${trees.map(t=>`<circle class="tr tv${SP[t.s].v}" cx="${t.x}" cy="${t.y}" r="${SP[t.s].v>=2?3.2:2.6}" data-k="tree" data-i="${t.id}"/>`).join('')}</g>`;
+  h+=`<g id="g-lbl">${D.streetLabels.map(s=>`<text class="lbl" transform="translate(${s.x},${s.y}) rotate(${s.a})" text-anchor="middle" dy="3">${esc(s.n)}</text>`).join('')}${D.parks.filter(p=>p.a>4000).map(p=>`<text class="plbl" x="${p.cx}" y="${p.cy}">${esc(p.n)}</text>`).join('')}</g>`;
+  h+=`<g id="g-cit">${cits.map((c,i)=>`<path class="cit" d="M${c.x} ${c.y+6} l-4.5 -7 a5.5 5.5 0 1 1 9 0 z" data-k="cit" data-i="${i}"/>`).join('')}</g>`;
+  h+=`<g id="g-recs">${recs.map((r,i)=>`<g class="rec" data-k="rec" data-i="${i}"><circle class="ripple" cx="${r.x}" cy="${r.y}" r="15" style="animation-delay:${(i*.3).toFixed(1)}s"/><circle class="ripple" cx="${r.x}" cy="${r.y}" r="15" style="animation-delay:${(i*.3+1.3).toFixed(1)}s"/><circle class="ring" cx="${r.x}" cy="${r.y}" r="15"/><text x="${r.x}" y="${r.y}">${i+1}</text></g>`).join('')}</g>`;
+  h+=`<g id="g-grow"></g>`;
+  h+=`<g transform="translate(${W-140},${H-20})"><line x1="0" y1="0" x2="100" y2="0" stroke="var(--ink)" stroke-width="2"/><line x1="0" y1="-4" x2="0" y2="4" stroke="var(--ink)"/><line x1="100" y1="-4" x2="100" y2="4" stroke="var(--ink)"/><text class="lbl" x="50" y="-7" text-anchor="middle">200 м</text></g>`;
+  h+=`<circle id="sel" class="sel" r="0" cx="0" cy="0"/>`;
+  svg.innerHTML=h;
+  treeEls=[...svg.querySelectorAll('#g-trees circle')];
+  treeEls.forEach((el,i)=>{el.style.transitionDelay=wDelay(trees[i].y)+'ms';});
+  const heatEls=[...svg.querySelectorAll('#g-heat rect')];
+  vb={x:0,y:0,w:W,h:H};
+
+  const LAYERS={'L-heat':'g-heat','L-trees':'g-trees','L-drone':'g-drone','L-car':'g-car','L-pano':'g-pano','L-cit':'g-cit','L-recs':'g-recs'};
+  Object.entries(LAYERS).forEach(([cb,g])=>{const el=$(cb);const apply=()=>{el.checked?$(g).removeAttribute('hidden'):$(g).setAttribute('hidden','');};el.addEventListener('change',apply);apply();});
+
+  /* сезоны */
+  let prevMonth=null;
+  const WAVE={winter:'#FFFFFF',spring:'#B8F08C',summer:'#5DC38B',autumn:'#F0A030'};
+  function runWave(se){if(reduce)return;const w=$('wave');if(!w||!w.animate)return;wrapEl.style.setProperty('--wave',WAVE[se]);
+    if(mode3d){$('wave3d').animate([{transform:'translateY(0)'},{transform:'translateY(-350%)'}],{duration:1400,easing:'cubic-bezier(.45,0,.25,1)'});return;}
+    w.animate([{transform:'translateY(0px)'},{transform:`translateY(${-(H+300)}px)`}],{duration:1300,easing:'cubic-bezier(.45,0,.25,1)'});}
+  function renderMonth(){
+    const se=season(month),act=MS.includes(month);
+    if(prevMonth!==null&&prevMonth!==month)runWave(se);prevMonth=month;
+    wrapEl.dataset.season=se;
+    $('month-out').textContent=MNF[month]+' · '+SEAS[se];
+    heatEls.forEach(el=>{const v=cells[+el.dataset.c].f[month];el.setAttribute('class','hc '+(!act?'hx':v<=0?'h0':v<3?'h1':v<8?'h2':'h3'));});
+    $('sb-m').textContent=MNF[month][0].toUpperCase()+MNF[month].slice(1);
+    $('sb-s').textContent=SEAS[se]+(act?' · цветут '+district[month]+' полезных деревьев':' · пчёлы зимуют');
+    const sb=$('sbadge');sb.classList.remove('flip');void sb.offsetWidth;sb.classList.add('flip');
+    const leafless=se==='winter'||month===11;
+    treeEls.forEach((el,i)=>{const t=trees[i],sp=SP[t.s];const bare=leafless&&!CONIF.has(t.s);const on=!bare&&sp.v>=1&&sp.b.includes(month);
+      el.classList.toggle('bare',bare);el.classList.toggle('on',on);el.classList.toggle('off',!on&&!bare);});
+    renderBloom();
+    if(deckInst&&layers3D)deckInst.setProps({layers:layers3D()});
+  }
+  function renderBloom(){
+    const bw=300/12;let s='';
+    ALLM.forEach((m,i)=>{const v=district[m];const bh=Math.max(2,v/dmax*66);const gap=gapMonths.includes(m),win=!MS.includes(m);
+      s+=`<rect class="bar${gap?' gap':''}${win?' win':''}${m===month?' cur':''}" x="${i*bw+3}" y="${84-bh}" width="${bw-6}" height="${bh}" rx="3" data-m="${m}" style="cursor:pointer"/>`;
+      s+=`<text x="${i*bw+bw/2}" y="100" text-anchor="middle">${MN[m]}</text>${v?`<text x="${i*bw+bw/2}" y="${80-bh}" text-anchor="middle">${v}</text>`:''}`;});
+    $('bloom').innerHTML=s;
+    const n=$('bloom-note');
+    if(!MS.includes(month))n.innerHTML=`Зимой пчёлы не летают. Карта показывает голые лиственные деревья: видно, где весной первым корм дадут ива, урюк и крокусы. Разрыв в сезоне: <b>${monthsTxt(gapMonths)}</b>.`;
+    else n.innerHTML=`В ${MNP[month]} цветут <b style="color:var(--ink)">${district[month]}</b> полезных деревьев. Разрыв: <b>${monthsTxt(gapMonths)}</b>. Деревья отцветают к августу, конец лета и осень нужно закрывать травами и клумбами.`;
+  }
+  $('bloom').addEventListener('click',e=>{const m=e.target.getAttribute('data-m');if(m){month=+m;$('month').value=m;renderMonth();}});
+  $('month').addEventListener('input',e=>{month=+e.target.value;renderMonth();});
+  let playT=null;
+  $('play').addEventListener('click',()=>{const b=$('play');
+    if(playT){clearInterval(playT);playT=null;b.textContent='▶';b.setAttribute('aria-label','Прокрутить год');return;}
+    b.textContent='❚❚';b.setAttribute('aria-label','Остановить');
+    playT=setInterval(()=>{month=month%12+1;$('month').value=month;renderMonth();},reduce?1600:1500);});
+  renderMonth();
+
+  /* детали */
+  const SRC={drone:'дрон, 12 июля',car:'кадр из машины',pano:'уличная панорама',citizen:'фото жителя'};
+  const strip=(on,gap)=>`<div class="months">${MS.map(m=>`<span class="${on.includes(m)?'y':gap&&gap.includes(m)?'g':''}">${MN[m]}</span>`).join('')}</div>`;
+  const select=(x,y,r)=>{const s=$('sel');s.setAttribute('cx',x);s.setAttribute('cy',y);s.setAttribute('r',r);};
+  function show(k,i){
+    const d=$('detail');let x=0,y=0,r=8;
+    if(k==='tree'){const t=trees[i],sp=SP[t.s];x=t.x;y=t.y;
+      const where=t.park>=0?D.parks[t.park].n:CTX[t.ctx];
+      d.innerHTML=`<figure class="dph"><img src="${PH(t.s)}" alt="${sp.n}" loading="lazy">${credit(t.s)}</figure><p class="kind">Дерево · распознано ИИ</p><h4>${sp.n}</h4><dl>
+        <dt>Польза для пчёл</dt><dd><span class="val v${sp.v}">${VLAB[sp.v]}</span></dd>
+        <dt>Где</dt><dd>${esc(where)}${t.street!=null&&sname(t.street)?', '+esc(sname(t.street)):''}</dd>
+        <dt>Координаты</dt><dd class="mono">${coord(t.x,t.y)}</dd>
+        <dt>Уверенность</dt><dd class="mono">${t.conf}%</dd>
+        <dt>Источник</dt><dd>${t.src.map(s=>SRC[s]).join(', ')}</dd></dl>
+        <p class="hint" style="margin-top:10px">Цветение</p>${sp.b.length?strip(sp.b):'<p class="hint">не цветёт (хвойное)</p>'}
+        ${sp.v===0?'<p class="hint" style="margin-top:8px">При плановой замене предлагаем липу или софору.</p>':''}`;}
+    else if(k==='rec'){const rc=recs[i];x=rc.x;y=rc.y;r=20;
+      d.innerHTML=`<p class="kind">Рекомендация №${i+1}</p><h4>Посадка ${esc(rc.place)}</h4>
+        <p class="hint">Сейчас в радиусе 180 м нет корма в эти месяцы:</p>${strip(rc.closed,rc.gaps)}
+        <ul class="plants">${rc.plants.map(p=>`<li><img src="${PH(p.k)}" alt="" loading="lazy"><span>${p.n}<small>${p.t} · цветёт ${monthsTxt(p.m)}</small></span></li>`).join('')}</ul>
+        <dl style="margin-top:10px"><dt>Эффект</dt><dd>закрывает ${rc.closed.length} из ${rc.gaps.length} пустых месяцев</dd>
+        <dt>Координаты</dt><dd class="mono">${coord(rc.x,rc.y)}</dd>
+        ${rc.hungry?'<dt>Зона</dt><dd>зелёная, но голодная: '+rc.cell.green+' деревьев рядом, полезных '+rc.cell.useful+'</dd>':''}
+        ${rc.replace?'<dt>Замена</dt><dd>тополя и карагачи при плановой замене заменить на липу или софору</dd>':''}</dl>
+        <div class="row"><button class="btn violet" id="grow-btn">Посадить и показать рост</button></div>`;
+      $('grow-btn').addEventListener('click',()=>growFn(i));}
+    else if(k==='car'||k==='pano'){const p=(k==='car'?carPts:panoPts)[i];x=p.x;y=p.y;r=7;
+      const nt=trees.filter(t=>Math.hypot(t.x-p.x,t.y-p.y)<25);
+      const cnt={};nt.forEach(t=>cnt[SP[t.s].n]=(cnt[SP[t.s].n]||0)+1);
+      d.innerHTML=`<p class="kind">${k==='car'?'Кадр из машины':'Готовая панорама'}</p><h4 class="mono">#${p.f}</h4><dl>
+        <dt>Улица</dt><dd>${esc(sname(p.n)||'без названия')}</dd>
+        <dt>Координаты</dt><dd class="mono">${coord(p.x,p.y)}</dd>
+        <dt>Зелень в кадре</dt><dd class="mono">${p.g}%</dd>
+        <dt>Деревья в кадре</dt><dd>${nt.length?Object.entries(cnt).map(([n,c])=>n+' ×'+c).join(', '):'не найдены'}</dd>
+        <dt>Шаг съёмки</dt><dd>${k==='car'?'20 м, GPS-метка':'≈50 м, архив панорам'}</dd></dl>`;}
+    else if(k==='cit'){const c=cits[i],t=trees[c.tree];x=c.x;y=c.y-5;r=9;
+      d.innerHTML=`<p class="kind">Фото жителя</p><h4>${SP[t.s].n}</h4><dl>
+        <dt>Координаты</dt><dd class="mono">${coord(t.x,t.y)}</dd>
+        <dt>Отправлено</dt><dd>${c.day} ноября</dd><dt>Проверка ИИ</dt><dd>подтверждено, ${t.conf}%</dd>
+        <dt>Начислено</dt><dd class="earn">+${c.pts} баллов</dd></dl>`;}
+    else if(k==='drone'){r=0;
+      const n=trees.filter(t=>t.src.includes('drone')).length;
+      d.innerHTML=`<p class="kind">Облёт дрона</p><h4>12 июля, 0,8 км²</h4><dl><dt>Где</dt><dd>${esc(park.n)} и кварталы вокруг</dd><dt>Высота</dt><dd>80 м</dd><dt>Найдено деревьев</dt><dd class="mono">${n}</dd><dt>Даёт</dt><dd>кроны во дворах и внутри парка, которых не видно с улицы</dd></dl>`;}
+    select(x,y,r);
+  }
+  showFn=show;
+  svg.addEventListener('click',e=>{if(moved)return;const el=e.target.closest('[data-k]');if(el)show(el.getAttribute('data-k'),+el.getAttribute('data-i'));});
+
+  /* рост дерева на месте рекомендации */
+  growFn=function(i){
+    const r=recs[i];if(mode3d)set3D(false);focusOn(r.x,r.y);
+    const g=$('g-grow');const old=g.querySelector(`[data-g="${i}"]`);if(old)old.remove();
+    let dots='';[[-9,-44],[6,-48],[11,-36],[-12,-33],[0,-40],[4,-30],[-5,-50]].forEach(([dx,dy],k)=>dots+=`<circle cx="${dx}" cy="${dy}" r="2.2" style="animation-delay:${(1.45+k*.08).toFixed(2)}s"/>`);
+    g.insertAdjacentHTML('beforeend',`<g class="grow" data-g="${i}" transform="translate(${r.x},${r.y+18})"><ellipse class="soil" cx="0" cy="0" rx="12" ry="3.5"/><path class="stem" d="M0 0 C 1.5 -10 -1.5 -20 0 -32"/><g class="leaves"><path d="M0 -12 q -9 -3 -11 -11 q 9 0 11 11z"/><path d="M0 -19 q 9 -3 11 -11 q -9 0 -11 11z"/></g><g class="crown"><circle cx="0" cy="-40" r="13"/><circle cx="-10" cy="-33" r="9"/><circle cx="10" cy="-33" r="9"/></g><g class="bloomdots">${dots}</g><text class="growlbl" x="0" y="-60">+${r.closed.length} мес. корма</text></g>`);
+  };
+
+  $('recs').innerHTML=recs.map((r,i)=>`<li><button data-i="${i}"><span class="n">${i+1}</span><span class="t">${r.plants.map(p=>p.n).join(', ')}<small>${esc(r.short)} · закрывает ${monthsTxt(r.closed)}${r.hungry?' · голодная зона':''}</small></span></button></li>`).join('');
+  $('recs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=recs[+b.dataset.i];show('rec',+b.dataset.i);if(!mode3d)focusOn(r.x,r.y);else if(deckInst){const[lon,lat]=toLL(r.x,r.y);deckInst.setProps({initialViewState:{longitude:lon,latitude:lat,zoom:16.6,pitch:55,bearing:-20,transitionDuration:900}});}});
+  if(recs.length)show('rec',0);
+
+  /* 3D */
+  const rgb=(v,a)=>{v=(v||'').trim();if(v[0]==='#'){if(v.length===4)v='#'+[...v.slice(1)].map(c=>c+c).join('');return [parseInt(v.slice(1,3),16),parseInt(v.slice(3,5),16),parseInt(v.slice(5,7),16),a==null?255:a];}const m=v.match(/[\d.]+/g);return m?[+m[0],+m[1],+m[2],a==null?255:a]:[128,128,128,a==null?255:a];};
+  const tok=(n,a)=>rgb(getComputedStyle(wrapEl).getPropertyValue(n),a);
+  const poly=f=>{const r=[];for(let i=0;i<f.length;i+=2)r.push(toLL(f[i],f[i+1]));return r;};
+  /* 3D: земля, парки, реки, улицы с подписями, здания по этажности, деревья с кронами, маяки рекомендаций */
+  const mix=(a,b,k)=>[0,1,2].map(i=>Math.round(a[i]+(b[i]-a[i])*k)).concat([a[3]]);
+  const lum=c=>(c[0]*.3+c[1]*.59+c[2]*.11)/255;
+  const pathPts=d=>{const n=(d.match(/-?\d+(?:\.\d+)?/g)||[]).map(Number);const r=[];for(let i=0;i+1<n.length;i+=2)r.push(toLL(n[i],n[i+1]));return r;};
+  const rivers3=[];(D.rivers||[]).forEach(r=>r.d.split('M').filter(Boolean).forEach(s=>{const p=pathPts(s);if(p.length>1)rivers3.push({w:r.w,p});}));
+  const heatData=cells.filter(c=>!c.wet);
+  const ground=[[toLL(-200,-200),toLL(W+200,-200),toLL(W+200,H+200),toLL(-200,H+200)]];
+  const treePos=trees.map(t=>toLL(t.x,t.y));
+  const recPos=recs.map(r=>toLL(r.x,r.y));
+  const bigParks=D.parks.filter(p=>p.a>4000).sort((a,b)=>b.a-a.a).slice(0,7);
+  const EMPTY=[];
+  let sphere=null;
+  let staticL=[],ringRaf=null,ringT0=0;
+  const ringLayers=t=>{const dk=window.deck;if(!$('L-recs').checked)return [];const C=tok('--violet');
+    return [0,1].map(k=>{const ph=((t/2200)+k*.5)%1;
+      return new dk.ScatterplotLayer({id:'ring'+k,data:recs,getPosition:(r,{index})=>recPos[index],stroked:true,filled:false,radiusUnits:'meters',getRadius:18+ph*70,lineWidthUnits:'pixels',getLineWidth:2.5,getLineColor:[C[0],C[1],C[2],Math.round(230*(1-ph))],updateTriggers:{getRadius:ph,getLineColor:ph},parameters:{depthTest:false}});});};
+  layers3D=function(){
+    const dk=window.deck;
+    const C={ground:tok('--map-ground'),park:tok('--park'),street:tok('--street'),bldg:tok('--bldg'),violet:tok('--violet'),bad:tok('--bad',80),badL:tok('--bad',38),good:tok('--good',45),goodH:tok('--good',95),t:[tok('--t0'),tok('--t1'),tok('--t2'),tok('--t3')],water:tok('--water'),ink:tok('--ink'),muted:tok('--muted'),gl:tok('--good')};
+    const dark=lum(C.ground)<.4;
+    const edge=mix(C.ground,dark?[0,0,0]:[90,100,90],dark?.35:.22);
+    const bTop=dark?mix(C.bldg,[150,170,160],.45):mix(C.bldg,[255,255,255],.65);
+    const trunk=dark?[92,78,64,255]:[120,96,72,255];
+    const leafless=season(month)==='winter'||month===11;const ms=MS.includes(month);const showT=$('L-trees').checked;
+    const crown=t=>{if(leafless&&!CONIF.has(t.s))return mix(C.t[0],C.ground,.35).slice(0,3).concat([150]);const sp=SP[t.s];
+      const on=sp.v>=1&&sp.b.includes(month);const base=CONIF.has(t.s)?(dark?[46,92,62,255]:[52,105,70,255]):sp.v>=2?C.t[on?3:2]:sp.v===1?C.t[1]:(dark?[70,110,80,255]:[110,150,100,255]);
+      return on?base:mix(base,dark?[60,90,70]:[120,160,110],sp.v>=2?.55:0);};
+    const L=[
+      new dk.SolidPolygonLayer({id:'ground',data:ground,getPolygon:d=>d,getFillColor:C.ground,updateTriggers:{getFillColor:month}}),
+      new dk.SolidPolygonLayer({id:'green',data:D.g3,getPolygon:poly,getFillColor:C.park,updateTriggers:{getFillColor:month}}),
+      new dk.SolidPolygonLayer({id:'heat',data:ms&&$('L-heat').checked?heatData:EMPTY,getPolygon:c=>[toLL(c.x,c.y),toLL(c.x+CS,c.y),toLL(c.x+CS,c.y+CS),toLL(c.x,c.y+CS)],getFillColor:c=>{const v=c.f[month];return v<=0?C.bad:v<3?C.badL:v<8?C.good:C.goodH;},updateTriggers:{getFillColor:month}}),
+      new dk.PathLayer({id:'rivers',data:rivers3,getPath:d=>d.p,getWidth:d=>d.w*2,widthUnits:'meters',getColor:C.water,capRounded:true,jointRounded:true}),
+      new dk.PathLayer({id:'roads-edge',data:D.r3,getPath:d=>poly(d[1]),getWidth:d=>d[0]?22:12,widthUnits:'meters',getColor:edge,capRounded:true,jointRounded:true}),
+      new dk.PathLayer({id:'roads',data:D.r3,getPath:d=>poly(d[1]),getWidth:d=>d[0]?18:9,widthUnits:'meters',getColor:C.street,capRounded:true,jointRounded:true}),
+      new dk.TextLayer({id:'streets',data:D.streetLabels,getPosition:s=>toLL(s.x,s.y),getText:s=>s.n,getAngle:s=>-s.a,billboard:false,sizeUnits:'meters',getSize:19,sizeMinPixels:10,getColor:dark?mix(C.ink,C.ground,.25):mix(C.ink,C.street,.3),fontFamily:'Manrope, Segoe UI, sans-serif',fontWeight:700,characterSet:'auto',fontSettings:{sdf:true,fontSize:64,buffer:8},outlineWidth:4,outlineColor:C.street}),
+      new dk.SolidPolygonLayer({id:'bld',data:D.b3,getPolygon:d=>poly(d[1]),extruded:true,wireframe:false,getElevation:d=>d[0]*3.2,getFillColor:d=>mix(C.bldg,bTop,Math.min(1,d[0]/14)),material:{ambient:.5,diffuse:.65,shininess:24,specularColor:[60,60,60]},updateTriggers:{getFillColor:month}}),
+      new dk.ColumnLayer({id:'trunks',data:showT?trees:EMPTY,diskResolution:6,radius:.6,extruded:true,getPosition:(t,{index})=>treePos[index],getElevation:t=>HT[t.s]*.55,getFillColor:trunk})
+    ];
+    if(sphere)L.push(new dk.SimpleMeshLayer({id:'trees',data:showT?trees:EMPTY,mesh:sphere,pickable:true,getPosition:(t,{index})=>{const p=treePos[index];return [p[0],p[1],HT[t.s]*(CONIF.has(t.s)?.5:.62)];},
+      getScale:t=>{const h=HT[t.s];if(CONIF.has(t.s))return [h*.18,h*.18,h*.5];const r=leafless?h*.2:h*.3;return [r,r,r*1.05];},getColor:crown,material:{ambient:.55,diffuse:.7,shininess:6},updateTriggers:{getColor:month,getScale:leafless}}));
+    else L.push(new dk.ColumnLayer({id:'trees',data:showT?trees:EMPTY,diskResolution:10,radius:3,extruded:true,pickable:true,getPosition:(t,{index})=>treePos[index],getElevation:t=>HT[t.s],getFillColor:crown,updateTriggers:{getFillColor:month}}));
+    const showR=$('L-recs').checked;
+    L.push(new dk.ColumnLayer({id:'recs',data:showR?recs:EMPTY,diskResolution:24,radius:7,extruded:true,pickable:true,getPosition:(r,{index})=>recPos[index],getElevation:34,getFillColor:C.violet,material:{ambient:.7,diffuse:.5}}));
+    L.push(new dk.TextLayer({id:'rec-n',data:showR?recs:EMPTY,getPosition:(r,{index})=>[recPos[index][0],recPos[index][1],48],getText:(r,{index})=>String(index+1),getSize:15,getColor:[255,255,255,255],fontFamily:'JetBrains Mono, monospace',fontWeight:700,background:true,getBackgroundColor:C.violet,backgroundPadding:[6,3],characterSet:'0123456789'}));
+    L.push(new dk.TextLayer({id:'parks',data:bigParks,getPosition:p=>{const q=toLL(p.cx,p.cy);return [q[0],q[1],30];},getText:p=>p.n,getSize:13,getColor:dark?C.gl:mix(C.gl,[0,0,0],.25),fontFamily:'Manrope, Segoe UI, sans-serif',fontWeight:700,characterSet:'auto',fontSettings:{sdf:true,fontSize:48,buffer:6},outlineWidth:3,outlineColor:C.ground.slice(0,3).concat([230]),maxWidth:14,wordBreak:'break-word'}));
+    staticL=L;
+    return L.concat(ringLayers(performance.now()-ringT0));
+  };
+  function ringLoop(){if(reduce)return;let last=0;
+    const f=ts=>{if(!mode3d||!deckInst){ringRaf=null;return;}if(ts-last>33){last=ts;deckInst.setProps({layers:staticL.concat(ringLayers(ts-ringT0))});}ringRaf=requestAnimationFrame(f);};
+    if(!ringRaf)ringRaf=requestAnimationFrame(f);}
+  window.__ring3D=ringLoop;
+  window.__build3D=function(){
+    const dk=window.deck;const c=toLL(W/2,H/2+40);const css=getComputedStyle(document.documentElement);
+    try{if(dk.SimpleMeshLayer&&window.luma&&window.luma.SphereGeometry)sphere=new window.luma.SphereGeometry({radius:1,nlat:9,nlong:12});}catch(e){sphere=null;}
+    let effects=[];
+    try{const amb=new dk.AmbientLight({color:[255,255,255],intensity:1.05});
+      const sun=new dk._SunLight({timestamp:Date.UTC(2026,6,15,9,30),color:[255,246,230],intensity:1.7,_shadow:true});
+      const fill=new dk.DirectionalLight({color:[190,210,255],intensity:.35,direction:[1,2,-1]});
+      const fx=new dk.LightingEffect({amb,sun,fill});fx.shadowColor=[0,0,0,.28];effects=[fx];}catch(e){effects=[];}
+    const st0={longitude:c[0],latitude:c[1],zoom:14.3,pitch:0,bearing:0};
+    const st1={longitude:c[0],latitude:c[1],zoom:15.35,pitch:58,bearing:-28};
+    ringT0=performance.now();
+    deckInst=new dk.Deck({parent:$('view3d'),views:new dk.MapView({repeat:false}),effects,
+      initialViewState:reduce?st1:st0,controller:true,layers:layers3D(),
+      getTooltip:({object,layer})=>{if(!object||!layer)return null;const st={backgroundColor:css.getPropertyValue('--surface').trim(),color:css.getPropertyValue('--ink').trim(),fontFamily:'Manrope, sans-serif',fontSize:'12px',lineHeight:'1.4',borderRadius:'12px',padding:'8px',border:'1px solid '+css.getPropertyValue('--line').trim(),boxShadow:'0 10px 24px -12px rgba(0,0,0,.4)',maxWidth:'260px'};
+        if(layer.id==='trees'){const sp=SP[object.s];return {html:`<div style="display:flex;gap:10px;align-items:center"><img src="${PH(object.s)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none"><div><b>${sp.n}</b><br>Польза для пчёл: ${VLAB[sp.v]}<br>Цветёт: ${sp.b.length?monthsTxt(sp.b):'не цветёт'}</div></div>`,style:st};}
+        if(layer.id==='recs'){const i=recs.indexOf(object);return {html:`<b>Рекомендация №${i+1}</b><div style="display:flex;gap:4px;margin:6px 0">${object.plants.map(p=>`<img src="${PH(p.k)}" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:6px">`).join('')}</div>${object.plants.map(p=>p.n).join(', ')}`,style:st};}return null;},
+      onClick:({object,layer})=>{if(!object||!layer)return;if(layer.id==='trees')show('tree',object.id);else if(layer.id==='recs')show('rec',recs.indexOf(object));}});
+    $('deck-msg').hidden=true;
+    if(!reduce)setTimeout(()=>{if(deckInst)deckInst.setProps({initialViewState:{...st1,transitionDuration:2800,transitionEasing:t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2}});},250);
+    ringLoop();
+  };
+  ['L-heat','L-trees','L-recs'].forEach(id=>$(id).addEventListener('change',()=>{if(deckInst)deckInst.setProps({layers:layers3D()});}));
+
+  /* hero */
+  /* каталог растений с фото */
+  $('pgrid').innerHTML=PLANTS.map(p=>{const fills=p.m.filter(m=>gapMonths.includes(m)).length;
+    return `<article class="pcard"><figure><img src="${PH(p.k)}" alt="${p.n}" loading="lazy">${credit(p.k)}${fills?`<span class="pfill">закрывает ${fills} пуст. мес.</span>`:''}</figure>
+      <div class="pbody"><p class="ptype">${p.t}</p><h3>${p.n}</h3><p class="pdesc">${p.d}</p>${strip(p.m,gapMonths)}</div></article>`;}).join('');
+  startHero();
+  buildStory();
+  set3D(true);
+
+  window.__pc={stats:{trees:trees.length,useful_share_pct:usefulShare,gap_months:monthsTxt(gapMonths),hungry_green_zones_pct:hungryShare,
+    bloom_by_month:Object.fromEntries(MS.map(m=>[MNF[m],district[m]])),
+    recommendations:recs.map((r,i)=>({n:i+1,place:r.place,empty_months:monthsTxt(r.gaps),plants:r.plants.map(p=>p.n),replace_poplars:r.replace}))}};
+}
+
+/* ---------- hero: облёт дрона ---------- */
+function startHero(){
+  const hs=$('hero-svg');const CW=560,CH=400,ROWS=4,RH=CH/ROWS,ROWT=2100,HOLD=2600;
+  const x0=Math.max(0,Math.min(W-CW,park.cx-CW/2)),y0=Math.max(0,Math.min(H-CH,park.cy-CH/2));
+  hs.setAttribute('viewBox',`${x0} ${y0} ${CW} ${CH}`);
+  const inC=(x,y,m)=>x>=x0-m&&x<=x0+CW+m&&y>=y0-m&&y<=y0+CH+m;
+  const ht=trees.filter(t=>inC(t.x,t.y,0)),hc=cells.filter(c=>inC(c.cx,c.cy,40)&&!c.wet);
+  const CS=D.CS;
+  let s=`<defs><mask id="hm" maskUnits="userSpaceOnUse" x="${x0}" y="${y0}" width="${CW}" height="${CH}"><g id="hm-g" fill="#fff"></g></mask></defs>`;
+  s+=`<rect x="${x0}" y="${y0}" width="${CW}" height="${CH}" fill="var(--map-ground)"/>`;
+  s+=`<path d="${D.parksAll}${D.green}" fill="var(--line)"/>`;
+  s+=`<path d="${D.roads.minor}${D.roads.major}" fill="none" stroke="var(--street)" stroke-width="6" stroke-linecap="round"/>`;
+  s+=`<path d="${D.bld}" fill="var(--bldg)" opacity=".75"/>`;
+  s+=`<g mask="url(#hm)"><rect x="${x0}" y="${y0}" width="${CW}" height="${CH}" fill="var(--map-ground)"/><path class="gr" d="${D.parksAll}${D.green}"/>`;
+  s+=hc.map(c=>{const v=c.f[8];const k=v<=0?0:v<3?1:v<8?2:3;return `<rect class="h${k}" x="${c.x}" y="${c.y}" width="${CS}" height="${CS}"/>`;}).join('');
+  s+=`<path d="${D.roads.minor}${D.roads.major}" fill="none" stroke="var(--street)" stroke-width="6" stroke-linecap="round"/><path class="bl" d="${D.bld}"/>`;
+  s+=ht.map(t=>`<circle class="tr tv${SP[t.s].v}" cx="${t.x}" cy="${t.y}" r="3.4"/>`).join('');
+  s+=recs.filter(r=>inC(r.x,r.y,0)).map(r=>`<circle cx="${r.x}" cy="${r.y}" r="14" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2.5"/>`).join('');
+  s+=`</g>`;
+  s+=`<g id="trails"></g><g id="bees"></g>`;
+  s+=`<g id="drone"><rect x="-22" y="${-RH/2}" width="44" height="${RH}" fill="var(--violet)" opacity=".13" stroke="var(--violet)" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <g><line x1="-15" y1="-15" x2="15" y2="15" stroke="var(--ink)" stroke-width="3.5" stroke-linecap="round"/><line x1="15" y1="-15" x2="-15" y2="15" stroke="var(--ink)" stroke-width="3.5" stroke-linecap="round"/>
+    ${[[-15,-15],[15,-15],[-15,15],[15,15]].map(([a,b])=>`<g transform="translate(${a},${b})"><circle r="8.5" fill="var(--surface)" opacity=".75" stroke="var(--ink)" stroke-width="1"/><line x1="-8" y1="0" x2="8" y2="0" stroke="var(--ink)" stroke-width="2"><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="0.25s" repeatCount="indefinite"/></line></g>`).join('')}
+    <rect x="-8" y="-8" width="16" height="16" rx="4" fill="var(--pollen)" stroke="var(--ink)" stroke-width="1.2"/></g></g>`;
+  hs.innerHTML=s;
+  const mg=$('hm-g'),dr=$('drone'),hud=$('hud');
+  /* пчёлы: летают между полезными деревьями, над пустыми зонами разворачиваются */
+  const NS='http://www.w3.org/2000/svg';
+  const flowers=ht.filter(t=>SP[t.s].v>=2);
+  const empties=hc.filter(c=>c.f[8]<=0&&inC(c.cx,c.cy,0));
+  const BEE='<ellipse class="wing" cx="-1" cy="-4.6" rx="4.2" ry="2.7"/><ellipse class="wing" cx="-1" cy="4.6" rx="4.2" ry="2.7"/><ellipse cx="0" cy="0" rx="5.8" ry="3.8" fill="#F2C230" stroke="#2A2A2A" stroke-width=".7"/><path d="M-1.7 -3.6v7.2M1.7 -3.6v7.2" stroke="#2A2A2A" stroke-width="1.4"/><circle cx="5.9" cy="0" r="2.1" fill="#2A2A2A"/>';
+  const bees=[];
+  for(let i=0;i<Math.min(5,flowers.length);i++){
+    const f=flowers[Math.floor(rnd()*flowers.length)];
+    const tr=document.createElementNS(NS,'polyline');tr.setAttribute('class','trail');$('trails').appendChild(tr);
+    const g=document.createElementNS(NS,'g');g.setAttribute('class','bee');g.innerHTML=BEE;$('bees').appendChild(g);
+    g.setAttribute('transform',`translate(${f.x},${f.y})`);
+    bees.push({x:f.x,y:f.y,vx:0,vy:0,tx:f.x,ty:f.y,mode:'tree',ph:rnd()*6,g,tr,pts:[],wait:.3+rnd()*1.5,ang:0});
+  }
+  const nearestFlower=(x,y)=>{let b=null,bd=1e9;for(const f of flowers){const d=Math.hypot(f.x-x,f.y-y);if(d>20&&d<bd){bd=d;b=f;}}return b||flowers[0];};
+  const pickNext=b=>{
+    if(empties.length&&rnd()<.32){const c=empties[Math.floor(rnd()*empties.length)];b.mode='probe';b.tx=c.cx;b.ty=c.cy;return;}
+    const near=flowers.filter(f=>{const d=Math.hypot(f.x-b.x,f.y-b.y);return d>25&&d<170;});
+    const f=near.length?near[Math.floor(rnd()*near.length)]:flowers[Math.floor(rnd()*flowers.length)];b.mode='tree';b.tx=f.x;b.ty=f.y;};
+  let lastTs=null;
+  function beesTick(ts){
+    const dt=lastTs===null?0:Math.min(.05,(ts-lastTs)/1000);lastTs=ts;
+    bees.forEach(b=>{
+      if(b.wait>0){b.wait-=dt;b.ph+=dt*8;b.g.setAttribute('transform',`translate(${(b.x+Math.sin(b.ph)*1.6).toFixed(1)},${(b.y+Math.cos(b.ph*1.3)*1.6).toFixed(1)}) rotate(${b.ang.toFixed(0)})`);if(b.pts.length){b.pts.shift();b.tr.setAttribute('points',b.pts.join(' '));}return;}
+      const dx=b.tx-b.x,dy=b.ty-b.y,d=Math.hypot(dx,dy);
+      if(b.mode==='probe'&&d<46){b.mode='back';const f=nearestFlower(b.x,b.y);b.tx=f.x;b.ty=f.y;}
+      else if(d<4){if(b.mode!=='probe')b.wait=.6+rnd()*1.3;pickNext(b);}
+      const sp=b.mode==='back'?90:58,ux=dx/(d||1),uy=dy/(d||1);
+      b.ph+=dt*6;const wob=Math.sin(b.ph)*.6,k=Math.min(1,dt*3);
+      b.vx+=((ux-uy*wob)*sp-b.vx)*k;b.vy+=((uy+ux*wob)*sp-b.vy)*k;
+      b.x+=b.vx*dt;b.y+=b.vy*dt;if(Math.hypot(b.vx,b.vy)>1)b.ang=Math.atan2(b.vy,b.vx)*57.3;
+      b.g.setAttribute('transform',`translate(${b.x.toFixed(1)},${b.y.toFixed(1)}) rotate(${b.ang.toFixed(0)})`);
+      b.pts.push(b.x.toFixed(1)+','+b.y.toFixed(1));if(b.pts.length>24)b.pts.shift();b.tr.setAttribute('points',b.pts.join(' '));
+      b.tr.classList.toggle('turn',b.mode==='back');
+    });
+  }
+  const rowsT=Array.from({length:ROWS},(_,r)=>ht.filter(t=>t.y>=y0+r*RH&&t.y<y0+(r+1)*RH));
+  const total=ht.length,usefulAll=ht.filter(t=>SP[t.s].v>=2).length;
+  function frame(t){
+    const tot=ROWS*ROWT;
+    if(t>=tot){mg.innerHTML=`<rect x="${x0}" y="${y0}" width="${CW}" height="${CH}"/>`;dr.setAttribute('transform',`translate(${x0+CW-30},${y0+CH-RH/2})`);
+      hud.textContent=`Облёт 100% · ${total} деревьев · полезных ${Math.round(usefulAll/Math.max(1,total)*100)}%`;return;}
+    const row=Math.floor(t/ROWT),p=(t%ROWT)/ROWT,rev=row%2===1;
+    const dx=rev?x0+CW-p*CW:x0+p*CW,dy=y0+row*RH+RH/2;
+    let m=`<rect x="${x0}" y="${y0}" width="${CW}" height="${row*RH}"/>`;
+    m+=rev?`<rect x="${dx}" y="${y0+row*RH}" width="${x0+CW-dx}" height="${RH}"/>`:`<rect x="${x0}" y="${y0+row*RH}" width="${dx-x0}" height="${RH}"/>`;
+    mg.innerHTML=m;dr.setAttribute('transform',`translate(${dx.toFixed(1)},${dy})`);
+    let n=0,u=0;for(let r=0;r<row;r++){n+=rowsT[r].length;u+=rowsT[r].filter(q=>SP[q.s].v>=2).length;}
+    rowsT[row].forEach(q=>{if(rev?q.x>=dx:q.x<=dx){n++;if(SP[q.s].v>=2)u++;}});
+    hud.textContent=`Облёт ${Math.round((row+p)/ROWS*100)}% · ${n} деревьев · полезных ${n?Math.round(u/n*100):0}%`;
+  }
+  const rp=$('replay');
+  if(reduce){frame(ROWS*ROWT);dr.classList.add('gone');rp.hidden=true;return;}
+  let start=null,visible=true,running=false,pausedAt=0,flown=false;
+  /* дрон пролетает один раз и исчезает; пчёлы продолжают летать */
+  const loop=ts=>{if(!visible){running=false;return;}if(start===null)start=ts;const t=ts-start;
+    if(!flown){frame(Math.min(t,ROWS*ROWT));if(t>=ROWS*ROWT){flown=true;dr.classList.add('gone');rp.classList.add('done');rp.disabled=false;rp.innerHTML='<i></i>Повторить облёт';}}
+    beesTick(ts);requestAnimationFrame(loop);};
+  const kick=()=>{if(!running){running=true;requestAnimationFrame(loop);}};
+  rp.addEventListener('click',()=>{if(!flown)return;flown=false;start=null;dr.classList.remove('gone');rp.classList.remove('done');rp.disabled=true;rp.innerHTML='<i></i>Демо-облёт';kick();});
+  if('IntersectionObserver' in window){new IntersectionObserver(es=>{const v=es[es.length-1].isIntersecting;
+    if(v){if(!visible&&start!==null&&pausedAt)start+=performance.now()-pausedAt;pausedAt=0;visible=true;kick();}
+    else if(visible){visible=false;pausedAt=performance.now();}}).observe(hs);}
+  kick();
+}
+
+/* ---------- история при прокрутке ---------- */
+function storyScenes(){
+  const icon=(x,y,inner,label)=>`<g transform="translate(${x},${y})"><circle r="52" fill="var(--surface)" stroke="var(--line)" stroke-width="2"/>${inner}<text y="78" text-anchor="middle" font-family="Manrope,sans-serif" font-size="17" font-weight="700" fill="var(--ink)">${label}</text></g>`;
+  const droneI=`<line x1="-20" y1="-14" x2="20" y2="14" stroke="var(--ink)" stroke-width="4"/><line x1="20" y1="-14" x2="-20" y2="14" stroke="var(--ink)" stroke-width="4"/>${[[-20,-14],[20,-14],[-20,14],[20,14]].map(([a,b])=>`<ellipse cx="${a}" cy="${b}" rx="11" ry="4" fill="var(--violet)" opacity=".6"/>`).join('')}<rect x="-9" y="-7" width="18" height="14" rx="4" fill="var(--pollen)"/>`;
+  const carI=`<rect x="-30" y="-6" width="60" height="18" rx="6" fill="var(--violet)"/><path d="M-18 -6 l8 -12 h20 l8 12z" fill="var(--violet)" opacity=".8"/><rect x="-5" y="-26" width="10" height="8" rx="2" fill="var(--ink)"/><circle cx="-17" cy="13" r="6" fill="var(--ink)"/><circle cx="17" cy="13" r="6" fill="var(--ink)"/>`;
+  const panoI=`<circle cy="-10" r="17" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="3"/><circle cy="-10" r="6" fill="var(--violet)"/><path d="M0 7 l-14 24 M0 7 l14 24 M0 7 v24" stroke="var(--ink)" stroke-width="3"/>`;
+  const phoneI=`<rect x="-17" y="-30" width="34" height="58" rx="7" fill="var(--ink)"/><rect x="-13" y="-24" width="26" height="44" rx="3" fill="var(--s-park)"/><circle cy="-6" r="8" fill="var(--good)"/><rect x="-1.5" y="0" width="3" height="10" fill="#6B5A48"/>`;
+  const s1=`<svg viewBox="0 0 800 450"><rect width="800" height="450" fill="var(--map-ground)"/>
+    ${[[170,110],[170,330],[630,110],[630,330]].map(([x,y])=>`<path class="flow" d="M${x} ${y} L400 220" stroke="var(--violet)" stroke-width="3" fill="none"/>`).join('')}
+    <circle cx="400" cy="220" r="70" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="3"/><text x="400" y="232" text-anchor="middle" font-family="Unbounded,sans-serif" font-size="34" font-weight="700" fill="var(--violet)">ИИ</text>
+    ${icon(170,105,droneI,'Дрон')}${icon(170,325,carI,'Машина · 20 м')}${icon(630,105,panoI,'Панорамы')}${icon(630,325,phoneI,'Жители')}</svg>`;
+  const bars=ALLM.map((m,i)=>{const v=district[m]||0,bh=v/dmax*190,x=80+i*55,gap=gapMonths.includes(m)||m===11;
+    let b=`<rect x="${x}" y="${330-bh}" width="40" height="${Math.max(3,bh)}" rx="6" fill="${MS.includes(m)?(gapMonths.includes(m)?'var(--bad)':'var(--t2)'):'var(--line)'}"/><text x="${x+20}" y="356" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="15" fill="var(--muted)">${MN[m]}</text>`;
+    if([8,9,10].includes(m))b+=`<rect class="fill-bar" x="${x}" y="${330-bh-({8:120,9:110,10:80}[m])}" width="40" height="${({8:120,9:110,10:80}[m])}" rx="6" fill="var(--violet)" style="animation-delay:${(m-8)*.15}s"/>`;return b;}).join('');
+  const s3=`<svg viewBox="0 0 800 450"><rect width="800" height="450" fill="var(--map-ground)"/><text x="80" y="62" font-family="Manrope,sans-serif" font-size="20" font-weight="700" fill="var(--ink)">Цветение за год</text>
+    <text x="80" y="88" font-family="Manrope,sans-serif" font-size="15" fill="var(--muted)">жёлтое: деревья сейчас · фиолетовое: что добавят посадки</text>${bars}
+    <g font-family="Manrope,sans-serif" font-size="15" font-weight="700"><rect x="480" y="380" width="250" height="40" rx="20" fill="var(--violet)"/><text x="605" y="406" text-anchor="middle" fill="#fff">Иссоп · Эхинацея · Астра</text></g></svg>`;
+  return [s1,`<div style="position:absolute;inset:0">${scene(false,'st2')}</div><div class="beam"></div><div class="boxes">${boxesHTML(DEMO_BOXES)}</div>`,s3,scene(true,'st4')];
+}
+function buildStory(){
+  const sc=storyScenes(),stage=$('stage');
+  stage.innerHTML=sc.map((s,i)=>`<div class="scene${i===0?' active':''}" data-s="${i}">${s}</div>`).join('');
+  document.querySelectorAll('[data-mini]').forEach(el=>{const i=+el.dataset.mini;el.innerHTML=`<div class="scene active" style="position:absolute;inset:0">${sc[i].replace(/id="sky(st\d)"/,'id="sky$1m"').replace(/url\(#sky(st\d)\)/,'url(#sky$1m)')}</div>`;});
+  const steps=[...document.querySelectorAll('.story-step')];
+  const setActive=i=>{steps.forEach((s,k)=>s.classList.toggle('active',k===i));stage.querySelectorAll('.scene').forEach((s,k)=>{s.classList.remove('active');if(k===i){void s.offsetWidth;s.classList.add('active');}});};
+  if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)setActive(+e.target.dataset.i);}),{rootMargin:'-45% 0px -45% 0px'});steps.forEach(s=>io.observe(s));}
+  const prog=$('prog'),box=$('steps');
+  const onScroll=()=>{const r=box.getBoundingClientRect();const p=Math.max(0,Math.min(1,(innerHeight*.5-r.top)/r.height));prog.style.width=(p*100).toFixed(1)+'%';};
+  addEventListener('scroll',onScroll,{passive:true});onScroll();
+}
+
+/* ---------- до/после ---------- */
+$('ba-before').innerHTML=scene(false,'b');$('ba-after').innerHTML=scene(true,'a');
+const ba=$('ba'),baR=$('ba-range');
+baR.addEventListener('input',()=>ba.style.setProperty('--pos',baR.value));
+if(!reduce&&'IntersectionObserver' in window){const io=new IntersectionObserver(es=>{if(!es[0].isIntersecting)return;io.disconnect();const t0=performance.now();
+  const f=t=>{const k=Math.min(1,(t-t0)/1800);const v=k<.5?50+40*Math.sin(k*2*Math.PI):50+40*Math.sin(k*2*Math.PI)*(1-k);baR.value=Math.round(v);ba.style.setProperty('--pos',baR.value);if(k<1)requestAnimationFrame(f);};requestAnimationFrame(f);},{threshold:.5});io.observe(ba);}
+
+/* ---------- масштаб и 2D/3D ---------- */
+let vb=null,moved=false,mode3d=false;
+function setVB(){if(!vb)return;svg.setAttribute('viewBox',`${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}`);wrapEl.classList.toggle('zoomed',vb.w<W-1);}
+function clampVB(){vb.x=Math.max(0,Math.min(W-vb.w,vb.x));vb.y=Math.max(0,Math.min(H-vb.h,vb.y));}
+function zoom(f,cx,cy){if(!vb)return;const nw=Math.min(W,Math.max(W/10,vb.w*f)),nh=nw*H/W;vb.x=cx-(cx-vb.x)*nw/vb.w;vb.y=cy-(cy-vb.y)*nh/vb.h;vb.w=nw;vb.h=nh;clampVB();setVB();}
+function focusOn(x,y){if(!vb)return;vb.w=W/3;vb.h=H/3;vb.x=x-vb.w/2;vb.y=y-vb.h/2;clampVB();setVB();}
+const toSvg=e=>{const r=svg.getBoundingClientRect();return [vb.x+(e.clientX-r.left)/r.width*vb.w,vb.y+(e.clientY-r.top)/r.height*vb.h];};
+$('zin').addEventListener('click',()=>vb&&zoom(1/1.6,vb.x+vb.w/2,vb.y+vb.h/2));
+$('zout').addEventListener('click',()=>vb&&zoom(1.6,vb.x+vb.w/2,vb.y+vb.h/2));
+$('zreset').addEventListener('click',()=>{if(!vb)return;vb={x:0,y:0,w:W,h:H};setVB();});
+svg.addEventListener('wheel',e=>{if(!vb)return;e.preventDefault();zoom(e.deltaY>0?1.25:1/1.25,...toSvg(e));},{passive:false});
+let drag=null;
+svg.addEventListener('pointerdown',e=>{if(!vb||e.button!==0)return;if(e.pointerType==='touch'&&vb.w>=W-1)return;drag={sx:e.clientX,sy:e.clientY,x:vb.x,y:vb.y};moved=false;});
+window.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(!moved&&Math.hypot(dx,dy)<5)return;moved=true;wrapEl.classList.add('drag');const r=svg.getBoundingClientRect();vb.x=drag.x-dx/r.width*vb.w;vb.y=drag.y-dy/r.height*vb.h;clampVB();setVB();});
+window.addEventListener('pointerup',()=>{if(!drag)return;drag=null;wrapEl.classList.remove('drag');setTimeout(()=>{moved=false;},0);});
+
+let deckLoading=null;
+function loadDeck(){if(window.deck&&window.deck.Deck)return Promise.resolve();if(deckLoading)return deckLoading;
+  deckLoading=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/deck.gl@8.9.36/dist.min.js';s.onload=res;s.onerror=()=>{deckLoading=null;rej();};document.head.appendChild(s);});return deckLoading;}
+function set3D(on){
+  mode3d=on;$('v2d').setAttribute('aria-pressed',String(!on));$('v3d').setAttribute('aria-pressed',String(on));
+  if(on)svg.setAttribute('hidden','');else svg.removeAttribute('hidden');$('zoomctl').hidden=on;$('maphint').textContent=on?'Перетаскивание: сдвиг · правая кнопка или Ctrl: наклон и поворот':'Колесо мыши: масштаб · перетаскивание: сдвиг';
+  $('view3d').hidden=!on;wrapEl.style.cursor=on?'default':'';
+  if(on&&deckInst&&window.__ring3D)window.__ring3D();
+  if(on&&!deckInst){$('deck-msg').hidden=false;$('deck-msg').textContent='Загружаю 3D…';
+    const fail=msg=>{set3D(false);$('maphint').textContent=msg;};
+    loadDeck().then(()=>{if(!D){$('deck-msg').textContent='Сначала загрузится карта…';return;}try{window.__build3D();}catch(e){if(window.console)console.error(e);deckInst=null;fail('3D недоступно в этом браузере (нужен WebGL), показываю 2D');}})
+      .catch(()=>fail('Не удалось загрузить 3D, показываю 2D. Нажмите 3D, чтобы попробовать ещё раз'));}
+}
+$('v2d').addEventListener('click',()=>set3D(false));
+$('v3d').addEventListener('click',()=>set3D(true));
+
+fetch('almaty.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(init).catch(e=>{
+  svg.innerHTML='<text class="loading" x="648" y="472">Не удалось загрузить карту. Обновите страницу.</text>';
+  if(window.console)console.error(e);
+});
+
+/* ---------- баллы, монетка, конфетти ---------- */
+const store={get(){try{return JSON.parse(localStorage.getItem('pc-wallet'))||null;}catch(e){return null;}},set(v){try{localStorage.setItem('pc-wallet',JSON.stringify(v));}catch(e){}}};
+let wallet=store.get()||{points:120,history:[['Стартовый бонус (демо)',120]]};
+let shown=wallet.points;
+const SHOP=[
+  {id:'bus',n:'Поездка на автобусе',d:'2 поездки по городу',c:100},
+  {id:'coffee',n:'Кофе у партнёра',d:'в кофейнях-партнёрах проекта',c:150},
+  {id:'garden',n:'Скидка 10% в садовом центре',d:'на семена и саженцы медоносов',c:250},
+  {id:'tree',n:'Саженец липы',d:'посадим у вашего дома весной',c:300},
+  {id:'bot',n:'Билет в ботанический сад',d:'взрослый, на один день',c:400}
+];
+let pending=null;
+function countTo(to){const el=$('points');if(reduce){shown=to;el.textContent=to;return;}const from=shown,t0=performance.now();
+  const f=t=>{const k=Math.min(1,(t-t0)/800),e=1-Math.pow(1-k,3);shown=Math.round(from+(to-from)*e);el.textContent=shown;if(k<1)requestAnimationFrame(f);};requestAnimationFrame(f);}
+function renderWallet(animate){
+  if(animate)countTo(wallet.points);else{shown=wallet.points;$('points').textContent=wallet.points;}
+  $('shop').innerHTML=SHOP.map(s=>`<li><div><b>${s.n}</b><small>${s.d}</small></div><button class="btn${pending===s.id?' confirm':''}" data-id="${s.id}" ${wallet.points<s.c?'disabled':''}>${pending===s.id?'Подтвердить −'+s.c:s.c+' баллов'}</button></li>`).join('');
+  $('history').innerHTML=wallet.history.slice(-5).reverse().map(([t,v])=>`<li><span>${esc(t)}</span><span class="mono">${v>0?'+':''}${v}</span></li>`).join('');
+}
+function flyCoin(fromEl,v,done0){
+  let fired=false;const done=()=>{if(!fired){fired=true;done0();}};
+  if(reduce||!fromEl||!fromEl.animate){done();return;}
+  setTimeout(done,1400);
+  const a=fromEl.getBoundingClientRect(),b=$('points').getBoundingClientRect();
+  const c=document.createElement('div');c.className='coin';c.textContent='+'+v;
+  const sx=a.left+a.width/2-15,sy=a.top+a.height/2-15;c.style.left=sx+'px';c.style.top=sy+'px';document.body.appendChild(c);
+  const dx=b.left+b.width/2-15-sx,dy=b.top+b.height/2-15-sy;
+  const an=c.animate([{transform:'translate(0,0) scale(.4)',opacity:0},{transform:`translate(${dx*.25}px,${dy*.25-90}px) scale(1.25)`,opacity:1,offset:.35},{transform:`translate(${dx}px,${dy}px) scale(.6)`,opacity:1}],{duration:1050,easing:'cubic-bezier(.45,0,.55,1)'});
+  an.onfinish=()=>{c.remove();done();$('points').animate([{transform:'scale(1)'},{transform:'scale(1.18)'},{transform:'scale(1)'}],{duration:380});};
+}
+function confetti(el){
+  if(reduce)return;const cv=document.createElement('canvas');cv.className='confetti';document.body.appendChild(cv);
+  const dpr=window.devicePixelRatio||1;cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;const ctx=cv.getContext('2d');ctx.scale(dpr,dpr);
+  const r=el.getBoundingClientRect(),ox=r.left+r.width/2,oy=r.top+r.height/2;
+  const css=getComputedStyle(document.documentElement);const cols=['--pollen','--violet','--good','--bad','--t2'].map(n=>css.getPropertyValue(n).trim());
+  const ps=Array.from({length:150},()=>({x:ox,y:oy,vx:(Math.random()-.5)*13,vy:-Math.random()*12-4,r:Math.random()*6.28,vr:(Math.random()-.5)*.35,w:5+Math.random()*6,h:3+Math.random()*4,c:cols[Math.floor(Math.random()*cols.length)]}));
+  const t0=performance.now();let last=t0;
+  const f=t=>{const dt=Math.min(40,t-last)/16;last=t;ctx.clearRect(0,0,innerWidth,innerHeight);
+    ps.forEach(p=>{p.vy+=.32*dt;p.vx*=.992;p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=p.vr*dt;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.r);ctx.fillStyle=p.c;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);ctx.restore();});
+    if(t-t0<2000)requestAnimationFrame(f);else cv.remove();};requestAnimationFrame(f);
+}
+$('shop').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const s=SHOP.find(x=>x.id===b.dataset.id);
+  if(pending!==s.id){pending=s.id;renderWallet();return;}
+  pending=null;wallet.points-=s.c;const code='PC-'+Math.random().toString(36).slice(2,7).toUpperCase();
+  wallet.history.push([s.n+' · код '+code,-s.c]);store.set(wallet);confetti(b);renderWallet(true);});
+function earn(t,v,fromEl){wallet.points+=v;wallet.history.push([t,v]);store.set(wallet);flyCoin(fromEl,v,()=>renderWallet(true));}
+renderWallet();
+
+/* ---------- ИИ: скан фото ---------- */
+let sample=null,canImg=false,file=null;
+const status=$('ai-status'),sbox=$('scanbox');
+(async()=>{
+  try{sample=window.claude&&window.claude.use?await window.claude.use('sample'):null;}catch(e){sample=null;}
+  if(sample){const lim=await sample.limits().catch(()=>null);canImg=!!(lim&&lim.images);}
+  status.textContent=sample&&canImg?'ИИ-анализ готов: выберите фото. При первом запуске Claude попросит разрешение.':'Живой ИИ-анализ доступен при открытии страницы в Claude. Здесь можно посмотреть пример сканирования.';
+  updateBtn();
+  if(sample)$('report-wrap').hidden=false;
+})();
+function updateBtn(){$('analyze').disabled=!(file&&sample&&canImg);}
+function showMedia(html){sbox.hidden=false;$('media').innerHTML=html;$('boxes').innerHTML='';sbox.classList.remove('scanning');$('drop').classList.add('compact');$('drop-text').textContent='Выбрать другое фото';}
+function setFile(f){if(!f||!/^image\//.test(f.type))return;file=f;showMedia('');const img=document.createElement('img');img.alt='Выбранное фото';img.src=URL.createObjectURL(f);$('media').appendChild(img);$('result').hidden=true;updateBtn();}
+$('photo').addEventListener('change',e=>setFile(e.target.files[0]));
+const drop=$('drop');
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over');}));
+drop.addEventListener('drop',e=>setFile(e.dataTransfer.files[0]));
+
+const PROMPT=`Ты модуль компьютерного зрения проекта Pollinator City (Алматы, Казахстан, резко-континентальный климат, предгорья). На фото городская территория: улица, двор, сквер или вид с дрона. Найди видимые деревья и кустарники, определи вид и состояние, оцени место для пчёл и других опылителей.
+Ответь ТОЛЬКО JSON без пояснений:
+{"scene":"короткое описание места","green_share":число 0-100 (доля кадра под растительностью),"objects":[{"label":"вид по-русски","state":"здоров | сухие ветки | повреждён | цветёт | молодое","pollinator_value":0-3,"bloom":"месяцы цветения, например май–июнь","box":[x,y,w,h]}],"empty_months":"месяцы с марта по октябрь, когда здесь ничего не цветёт","verdict":"одно предложение: насколько место полезно опылителям","recommendation":"что посадить здесь (2-3 местных медоноса) и почему, 1-2 предложения"}
+box: рамка дерева в процентах от ширины и высоты кадра (x,y — левый верхний угол, 0-100). Не больше 8 объектов, самые заметные.
+pollinator_value: 0 нет пользы (тополь, карагач, ясень, хвойные, газон), 1 низкая, 2 средняя, 3 высокая (липа, акация, софора, шалфей). Если растений не видно, objects пустой массив.`;
+const DEMO={scene:'Улица в центре Алматы: арык, ряд деревьев вдоль тротуара, вид на горы',green_share:38,
+  objects:DEMO_BOXES.map(o=>({...o,pollinator_value:o.v,bloom:{Тополь:'апрель',Карагач:'март–апрель','Акация белая':'май–июнь'}[o.label]})),
+  empty_months:'июль–октябрь',verdict:'Деревьев много, но корм для пчёл есть только в мае–июне, а один карагач сохнет.',recommendation:'Заменить сухой карагач на софору, вдоль арыка посадить иссоп и эхинацею, чтобы закрыть июль–сентябрь.'};
+
+function renderResult(r,isDemo,fromEl){
+  const objs=(Array.isArray(r.objects)?r.objects:[]).slice(0,8).filter(o=>Array.isArray(o.box)&&o.box.length===4).map(o=>({...o,v:o.pollinator_value,box:o.box.map(n=>Math.max(0,Math.min(100,Number(n)||0)))}));
+  $('boxes').innerHTML=boxesHTML(isDemo?DEMO_BOXES:objs,!isDemo);
+  const res=$('result');res.hidden=false;res.replaceChildren();
+  const add=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;res.appendChild(e);return e;};
+  add('span','tag',isDemo?'Пример сканирования':'Результат ИИ');
+  add('p',null,String(r.scene||''));
+  const g=Math.max(0,Math.min(100,Number(r.green_share)||0));
+  const gv=add('div','gvi');gv.innerHTML='<span class="hint">Зелень в кадре</span><div class="track"><div class="fill"></div></div>';
+  gv.querySelector('.fill').style.width=g+'%';const gs=document.createElement('span');gs.className='mono';gs.textContent=g+'%';gv.appendChild(gs);
+  const plants=Array.isArray(r.objects)?r.objects.slice(0,8):[];
+  if(plants.length){
+    const wrap=add('div','tbl');const tb=document.createElement('table');tb.className='ptable';wrap.appendChild(tb);
+    tb.innerHTML='<thead><tr><th>Растение</th><th>Состояние</th><th>Для пчёл</th><th>Цветёт</th></tr></thead><tbody></tbody>';
+    const body=tb.querySelector('tbody');
+    plants.forEach(p=>{const tr=document.createElement('tr');const v=Math.max(0,Math.min(3,Math.round(Number(p.pollinator_value)||0)));
+      [String(p.label||'?'),String(p.state||'')].forEach(t=>{const td=document.createElement('td');td.textContent=t;tr.appendChild(td);});
+      const tv=document.createElement('td');const sp=document.createElement('span');sp.className='val v'+v;sp.textContent=VLAB[v];tv.appendChild(sp);tr.appendChild(tv);
+      const tdb=document.createElement('td');tdb.textContent=String(p.bloom||'');tr.appendChild(tdb);body.appendChild(tr);});
+  } else add('p','hint','Деревья на фото не найдены.');
+  if(r.empty_months){const p=add('p',null);p.innerHTML='<b>Без цветения:</b> ';p.append(String(r.empty_months));}
+  if(r.verdict)add('p',null,String(r.verdict));
+  if(r.recommendation){const p=add('p',null);p.innerHTML='<b>Что посадить:</b> ';p.append(String(r.recommendation));}
+  const pts=10+5*plants.length;
+  add('p','earn',`+${pts} баллов на демо-счёт`);
+  earn((isDemo?'Пример: ':'Фото: ')+String(r.scene||'улица').slice(0,36),pts,fromEl);
+}
+const ERR={not_granted:'Доступ к ИИ не разрешён в этом окне.',rate_limited:'Слишком много запросов, попробуйте через минуту.',image_rejected:'Фото не подошло: нужен JPEG, PNG или WebP до 20 МБ.',invalid_json:'ИИ ответил не в том формате. Нажмите ещё раз.',refused:'ИИ не стал анализировать это фото. Попробуйте другое.'};
+$('analyze').addEventListener('click',async()=>{
+  if(!file||!sample)return;const b=$('analyze');b.disabled=true;$('boxes').innerHTML='';sbox.classList.add('scanning');status.textContent='Сканирую фото… обычно 10–40 секунд.';
+  try{const r=await sample.json(PROMPT,{images:[file]});sbox.classList.remove('scanning');renderResult(r||{},false,b);status.textContent='Готово. Рамки ИИ приблизительные.';}
+  catch(e){sbox.classList.remove('scanning');status.textContent=ERR[e&&e.code]||'Не удалось проанализировать фото. Попробуйте ещё раз.';}
+  finally{updateBtn();}
+});
+$('demo').addEventListener('click',()=>{const b=$('demo');b.disabled=true;file=null;updateBtn();$('result').hidden=true;
+  showMedia(scene(false,'demo'));sbox.classList.add('scanning');status.textContent='Сканирую пример улицы…';
+  setTimeout(()=>{sbox.classList.remove('scanning');renderResult(DEMO,true,b);status.textContent='Пример: так ИИ размечает уличное фото.';b.disabled=false;},reduce?200:2200);});
+
+$('report-btn').addEventListener('click',async()=>{
+  if(!sample||!window.__pc)return;
+  const out=$('report'),b=$('report-btn');b.disabled=true;out.textContent='Готовлю отчёт…';
+  try{await sample(`Ты аналитик проекта Pollinator City. Напиши на русском короткий отчёт для акимата Алмалинского и Медеуского районов Алматы (5–7 пунктов, без Markdown-заголовков, простым текстом с нумерацией): главная проблема, цифры, приоритетные посадки по номерам точек и адресам, ожидаемый эффект и первый шаг на весну. Учти, что виды деревьев в прототипе смоделированы. Данные анализа центра Алматы:\n${JSON.stringify(window.__pc.stats)}`,{onText:({text})=>{out.textContent=text;}});}
+  catch(e){out.textContent=(e&&e.text)||ERR[e&&e.code]||'Не удалось подготовить отчёт.';}
+  finally{b.disabled=false;}
+});
+})();
+</script>
+</body></html>
