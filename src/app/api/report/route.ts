@@ -1,8 +1,7 @@
 import { headers } from "next/headers";
-import { getDistrict, getSummary } from "@/lib/data.server";
+import { reportData } from "@/lib/data.server";
 import { GeminiError, generateJSON, hasGeminiKey, rateLimited } from "@/lib/gemini.server";
-import { computeCells, computeCorridors, forageCoverage, plantingsForRec } from "@/lib/model";
-import { CAVEAT, factsList, templateReport, type ReportDoc, type ReportFacts, type ReportZone } from "@/lib/report";
+import { CAVEAT, factsList, templateReport, type ReportDoc } from "@/lib/report";
 import { PLANT_BY_ID, monthsText } from "@/lib/species";
 
 export const maxDuration = 60;
@@ -28,25 +27,9 @@ export async function POST(req: Request) {
   if (rateLimited(ip, 5)) return Response.json({ error: "Слишком много отчётов подряд. Подождите минуту." }, { status: 429 });
 
   const body = (await req.json().catch(() => ({}))) as { zones?: unknown };
-  const s = getSummary();
-  const want = Array.isArray(body.zones) ? new Set(body.zones.map(Number)) : null;
-  const picked = s.recs.filter((r) => !want || want.size === 0 || want.has(r.index));
-  if (!picked.length) return Response.json({ error: "Выберите хотя бы одну зону." }, { status: 400 });
-
-  // эффект считаем на сервере по выбранным зонам, теми же функциями, что и симулятор
-  const d = getDistrict();
-  const plantings = d.recs.filter((r) => picked.some((p) => p.index === r.index)).flatMap(plantingsForRec);
-  const after = computeCells(d.cells, d.trees, plantings);
-  const facts: ReportFacts = {
-    trees: s.trees, usefulShare: s.usefulShare, gapMonths: s.gapMonths, hungryShare: s.hungryShare, hungryMonth: s.hungryMonth,
-    reachBefore: s.reachBefore,
-    reachAfter: computeCorridors(d.cells, after, plantings, s.hungryMonth, d.stats).reach,
-    coverage: s.coverage, coverageAfter: forageCoverage(d.cells, after),
-  };
-  const zones: ReportZone[] = picked.map((r) => ({
-    index: r.index, place: r.place, plants: r.plants, gaps: r.gaps, closed: r.closed,
-    hungry: r.hungry, replace: r.replace, green: r.green, useful: r.useful,
-  }));
+  const want = Array.isArray(body.zones) ? body.zones.map(Number).filter(Number.isFinite) : null;
+  const { facts, zones } = reportData(want);
+  if (!zones.length) return Response.json({ error: "Выберите хотя бы одну зону." }, { status: 400 });
   const base = templateReport(facts, zones);
 
   if (!hasGeminiKey()) return Response.json(base);

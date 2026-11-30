@@ -312,4 +312,17 @@ body:has(#map-root) .site-footer { display: none; }
   .no-print {
     display: none !important;
   }
+  :root, :root[data-theme="dark"], :root:not([data-theme="light"]) {
+    color-scheme: light;
+    --bg: #fff; --surface: #fff; --sunken: #f1eee6; --ink: #111; --muted: #4a4f4a; --line: #d6d0c2;
+    --pollen: #e2a91b; --pollen-ink: #7a5200; --pollen-soft: #f8ebc5; --on-pollen: #1e1500;
+    --violet: #5b3fc0; --violet-soft: #ece6fb; --on-violet: #fff;
+    --hungry: #d55e00; --hungry-ink: #a8430c; --hungry-soft: #fbe3d3; --fed: #009e73; --fed-ink: #0b7a57;
+  }
+  .report-grid { display: block !important; }
+  main { padding: 0 !important; }
+  .wrap-page { max-width: none !important; padding: 0 !important; }
+  .report-doc { border: 0 !important; padding: 0 !important; box-shadow: none !important; }
+  .report-zone { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
 }

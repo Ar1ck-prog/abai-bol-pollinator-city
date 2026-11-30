@@ -1,5 +1,5 @@
 // Отчёт для акимата. Цифры и адреса всегда из данных района, ИИ пишет только связный текст.
-import { MONTH_IN, PLANT_BY_ID, monthsText, type Month } from "./species";
+import { MONTH_IN, PLANT_BY_ID, monthsInText, monthsText, type Month } from "./species";
 
 export interface ReportZone {
   index: number;
@@ -59,11 +59,11 @@ export function templateReport(f: ReportFacts, zones: ReportZone[]): ReportDoc {
     mode: "template",
     createdAt: new Date().toISOString(),
     title: "Посадки для опылителей в центре Алматы",
-    summary: `Центр города зелёный, но пчёлам в нём голодно: полезны только ${f.usefulShare}% из ${f.trees.toLocaleString("ru-RU")} деревьев, а в ${monthsText(f.gapMonths)} почти ничего не цветёт. Предлагаем ${zones.length} точек посадки местных медоносов, которые закрывают конец лета и осень.`,
+    summary: `Центр города зелёный, но пчёлам в нём голодно: полезны только ${f.usefulShare}% из ${f.trees.toLocaleString("ru-RU")} деревьев, а ${monthsInText(f.gapMonths)} почти ничего не цветёт. Предлагаем ${zones.length} точек посадки медоносов, которые закрывают конец лета и осень.`,
     facts: factsList(f),
     zones: zones.map((z) => ({
       ...z,
-      why: `${z.hungry ? `Зелёная, но голодная зона: ${z.green} растений рядом, полезных ${z.useful}. ` : ""}Сейчас нет корма в ${monthsText(z.gaps)}. ${names(z).join(", ")} закрывают ${monthsText(z.closed)}.${z.replace ? " При плановой замене тополей и карагачей сажать липу или софору." : ""}`,
+      why: `${z.hungry ? `Зелёная, но голодная зона: ${z.green} растений рядом, полезных ${z.useful}. ` : ""}Сейчас здесь нет корма: ${monthsText(z.gaps)}. ${names(z).join(", ")} закрывают ${monthsText(z.closed)}.${z.replace ? " При плановой замене тополей и карагачей сажать липу или софору." : ""}`,
     })),
     effect: `Если посадить все точки, пчела в ${MONTH_IN[f.hungryMonth]} будет долетать до корма из ${f.reachAfter}% зелёных ячеек района вместо ${f.reachBefore}%. Корм по сезону вырастет с ${f.coverage}% до ${f.coverageAfter}%.`,
     steps: [

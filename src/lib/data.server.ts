@@ -2,6 +2,7 @@ import "server-only";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { MapBoot } from "./boot";
+import type { ReportFacts, ReportZone } from "./report";
 import { SEASON, TREE_SPECIES } from "./species";
 import {
   toLL as llOf, computeCells, computeCorridors, computeDistrict, computeRecommendations, forageCoverage,
@@ -173,4 +174,26 @@ export function getHeroData(): HeroData {
     cell: raw.CS as number,
     recs: recs.filter((r) => inWin(r.x / S, r.y / S)).map((r) => [Math.round(r.x / S - x0), Math.round(r.y / S - y0)]),
   };
+}
+
+// ---------- отчёт для акимата ----------
+
+/** Факты и зоны для отчёта по выбранным точкам (пусто: все). Эффект считается той же моделью, что симулятор. */
+export function reportData(want: number[] | null) {
+  const s = getSummary();
+  const d = getDistrict();
+  const picked = s.recs.filter((r) => !want || !want.length || want.includes(r.index));
+  const plantings = d.recs.filter((r) => picked.some((p) => p.index === r.index)).flatMap(plantingsForRec);
+  const after = computeCells(d.cells, d.trees, plantings);
+  const facts: ReportFacts = {
+    trees: s.trees, usefulShare: s.usefulShare, gapMonths: s.gapMonths, hungryShare: s.hungryShare, hungryMonth: s.hungryMonth,
+    reachBefore: s.reachBefore,
+    reachAfter: computeCorridors(d.cells, after, plantings, s.hungryMonth, d.stats).reach,
+    coverage: s.coverage, coverageAfter: forageCoverage(d.cells, after),
+  };
+  const zones: ReportZone[] = picked.map((r) => ({
+    index: r.index, place: r.place, plants: r.plants, gaps: r.gaps, closed: r.closed,
+    hungry: r.hungry, replace: r.replace, green: r.green, useful: r.useful,
+  }));
+  return { facts, zones };
 }
