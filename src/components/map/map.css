@@ -1,0 +1,75 @@
+/* Маркеры поверх карты. Анимации только transform/opacity. */
+.rec-pin {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 2.5px solid var(--violet);
+  background: var(--violet-soft);
+  color: var(--violet);
+  font: 600 14px/1 var(--font-mono);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.35);
+}
+.rec-pin b { position: relative; z-index: 1; }
+.rec-pin:hover, .rec-pin.is-active { background: var(--violet); color: var(--on-violet); }
+.rec-pin.is-active { transform: scale(1.12); }
+.rec-ring {
+  position: absolute;
+  inset: -2.5px;
+  border-radius: inherit;
+  border: 2px solid var(--violet);
+  opacity: 0;
+  animation: rec-ripple 2.6s ease-out infinite;
+  animation-delay: var(--d, 0s);
+  pointer-events: none;
+}
+.rec-ring-2 { animation-delay: calc(var(--d, 0s) + 1.3s); }
+@keyframes rec-ripple {
+  0% { transform: scale(1); opacity: 0.7; }
+  100% { transform: scale(3.2); opacity: 0; }
+}
+
+.grow-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.grow .soil { fill: #7a5c3e; }
+.grow .stem path { fill: none; stroke: #6b5a48; stroke-width: 2.6; stroke-linecap: round; }
+.grow .stem { transform-origin: 0 0; transform: scaleY(0); animation: g-pop 0.8s ease-out forwards; }
+.grow .leaves path { fill: #5fa052; }
+.grow .crown circle { fill: #4e9445; stroke: var(--surface); stroke-width: 0.6; }
+.grow .bloomdots circle { fill: #f2c230; stroke: #8a6400; stroke-width: 0.5; }
+.grow .leaves, .grow .crown { transform-origin: 0 -20px; transform: scale(0); animation: g-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) forwards; }
+.grow .leaves { animation-delay: 0.6s; }
+.grow .crown { transform-origin: 0 -36px; animation-delay: 0.9s; }
+.grow .bloomdots circle { transform-box: fill-box; transform-origin: center; transform: scale(0); animation: g-pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) forwards; animation-delay: calc(1.3s + var(--k) * 0.08s); }
+.grow-lbl {
+  margin-top: 2px;
+  font: 600 11px/1.2 var(--font-mono);
+  white-space: nowrap;
+  color: var(--on-violet);
+  background: var(--violet);
+  padding: 2px 6px;
+  border-radius: 999px;
+  opacity: 0;
+  transform: translateY(4px);
+  animation: g-fade 0.5s 1.8s forwards;
+}
+.grow-pin.grown .grow *, .grow-pin.grown .grow-lbl { animation: none; transform: none; opacity: 1; }
+@keyframes g-pop { to { transform: scale(1); } }
+@keyframes g-fade { to { opacity: 1; transform: none; } }
+
+.maplibregl-ctrl-attrib { font-size: 11px; }
+.maplibregl-canvas:focus-visible { outline: 2px solid var(--violet); outline-offset: -2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rec-ring { display: none; }
+}
