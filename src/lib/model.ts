@@ -385,3 +385,8 @@ export function hungriestMonth(cells: Cell[], stats: CellStats[]): Month {
   }
   return best;
 }
+
+/** Рекомендации из стартовых данных страницы (посчитаны при сборке). */
+export function recsFromBoot(list: { index: number; x: number; y: number; plants: string[]; gaps: Month[]; closed: Month[]; place: string; short: string; hungry: boolean; replace: boolean; green: number; useful: number; cell: number }[]): Recommendation[] {
+  return list.map((r) => ({ ...r, plants: r.plants.map((id) => PLANTS.find((p) => p.id === id)!).filter(Boolean) }));
+}

@@ -1,9 +1,11 @@
 import "server-only";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import type { MapBoot } from "./boot";
+import { SEASON } from "./species";
 import {
-  computeCells, computeCorridors, computeDistrict, computeRecommendations, forageCoverage,
-  hungriestMonth, parseCells, parseTrees, plantingsForRec, type Meta,
+  toLL as llOf, computeCells, computeCorridors, computeDistrict, computeRecommendations, forageCoverage,
+  heatClass, hungriestMonth, parseCells, parseTrees, plantingsForRec, type Meta,
 } from "./model";
 
 // Данные читаются один раз при сборке: все страницы с цифрами статические.
@@ -61,3 +63,59 @@ export function getSummary() {
   };
 }
 export type Summary = ReturnType<typeof getSummary>;
+
+
+/** Стартовые данные /map: всё, что нужно для первого кадра без расчётов в браузере. */
+export function getMapBoot(): MapBoot {
+  const d = getDistrict();
+  const { meta, cells, stats } = d;
+  const monthShare = new Array(13).fill(0);
+  const reach = new Array(13).fill(0);
+  const networks = new Array(13).fill(0);
+  let all = 0;
+  cells.forEach((c) => { if (!c.wet) all++; });
+  for (let m = 1; m <= 12; m++) {
+    let fed = 0;
+    stats.forEach((s, i) => { if (!cells[i].wet && s.f[m] > 0) fed++; });
+    monthShare[m] = Math.round((fed / Math.max(1, all)) * 100);
+    if (SEASON.includes(m as never)) {
+      const c = computeCorridors(cells, stats, [], m);
+      reach[m] = c.reach;
+      networks[m] = c.networks;
+    }
+  }
+  return {
+    meta,
+    trees: d.district.trees, usefulShare: d.district.usefulShare, hungryShare: d.district.hungryShare,
+    bloomByMonth: d.district.bloomByMonth, gapMonths: d.district.gapMonths, hungryMonth: d.hungryMonth,
+    monthShare, coverage: d.coverage, reach, networks,
+    recs: d.recs.map((r) => ({
+      index: r.index, x: r.x, y: r.y, lngLat: llOf(meta, r.x, r.y), plants: r.plants.map((p) => p.id),
+      gaps: r.gaps, closed: r.closed, place: r.place, short: r.short, hungry: r.hungry, replace: r.replace,
+      green: r.green, useful: r.useful, cell: r.cell,
+    })),
+  };
+}
+
+/** Сетка с готовыми классами корма по месяцам: MapLibre грузит её по URL и парсит в воркере. */
+export function getHeatGeoJSON() {
+  const { meta, cells, stats } = getDistrict();
+  const ring = (x: number, y: number) => {
+    const S = meta.cellM;
+    return [[x, y], [x + S, y], [x + S, y + S], [x, y + S], [x, y]].map(([a, b]) => llOf(meta, a, b).map((v) => Math.round(v * 1e5) / 1e5));
+  };
+  return {
+    type: "FeatureCollection",
+    features: cells.map((c, i) => {
+      const s = stats[i];
+      const props: Record<string, number | string> = { i, w: c.wet ? 1 : 0, g: s.green, u: s.useful, p: s.poor, r: c.road, n: c.street, pk: c.park };
+      let fm = "";
+      for (let m = 1; m <= 12; m++) {
+        props[`h${m}`] = c.wet ? -1 : heatClass(s.f[m]);
+        if (s.f[m] > 0) fm += `,${m}`;
+      }
+      props.fm = fm + ",";
+      return { type: "Feature", id: i, properties: props, geometry: { type: "Polygon", coordinates: [ring(c.x, c.y)] } };
+    }),
+  };
+}
