@@ -1,22 +1,17 @@
 "use client";
 
 // Финал: цветущий луг — каким может стать центр. Призыв к действию поверх видео.
-import { useRef } from "react";
 import Link from "next/link";
 import { IconDoc, IconMap, IconScan } from "@/components/icons";
 import { ButtonLink } from "@/components/ui";
-import { useInViewPlayback } from "./useScrollProgress";
 
 type Props = { reachBefore: number; reachAfter: number; plantings: number };
 
 export function FinalScene({ reachBefore, reachAfter, plantings }: Props) {
-  const v = useRef<HTMLVideoElement>(null);
-  useInViewPlayback(v);
   return (
-    <section aria-labelledby="final-h" className="grain relative isolate overflow-hidden bg-[#07090a] text-white">
-      <video ref={v} src="/video/meadow.mp4" muted loop playsInline preload="none" aria-hidden className="absolute inset-0 -z-10 h-full w-full object-cover" />
-      <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#07090a_0%,rgba(7,9,10,.55)_30%,rgba(7,9,10,.45)_60%,#07090a_100%)]" />
-      <div className="wrap-page flex min-h-[92svh] flex-col justify-center py-24">
+    <section data-scene="final" aria-labelledby="final-h" className="relative overflow-hidden text-white">
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.6)_0%,rgba(0,0,0,.25)_35%,rgba(0,0,0,.35)_70%,rgba(0,0,0,.85)_100%)]" />
+      <div className="wrap-page relative flex min-h-[100svh] flex-col justify-center py-24">
         <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#f0be3e]">Финал · Что можно изменить</p>
         <h2 id="final-h" className="mt-4 max-w-[15ch] font-display text-[clamp(2.2rem,6.4vw,5.5rem)] font-bold leading-[0.98] tracking-[-0.03em]">
           Пусть город цветёт <span className="text-gild">до октября.</span>

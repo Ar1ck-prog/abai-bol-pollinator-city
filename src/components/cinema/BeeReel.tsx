@@ -30,7 +30,7 @@ function Clip({ c, i }: { c: (typeof CLIPS)[number]; i: number }) {
 
 export function BeeReel() {
   return (
-    <section aria-labelledby="reel-h" className="relative overflow-hidden bg-[#07090a] pb-24 pt-10 text-white lg:pb-36">
+    <section data-scene="reel" aria-labelledby="reel-h" className="relative overflow-hidden bg-gradient-to-b from-black/60 via-black/40 to-black/70 pb-24 pt-24 text-white lg:pb-36">
       <div className="wrap-page">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
