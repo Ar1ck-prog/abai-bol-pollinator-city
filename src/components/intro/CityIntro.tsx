@@ -5,8 +5,6 @@
 // Всё рисуется в canvas по прокрутке, без видеофайлов. Данные: /data/intro.json.
 import { useEffect, useRef, useState } from "react";
 import type { IntroData } from "@/lib/intro.server";
-import { IconMap, IconScan } from "@/components/icons";
-import { ButtonLink } from "@/components/ui";
 import { Hum } from "./hum";
 import {
   cameraAt, clamp, drawBees, drawCity, drawSky, makeBees, prepare, project, readPalette, seg, smooth, stepBees,
@@ -215,17 +213,13 @@ export function CityIntro() {
         {/* 0. Заголовок над рассветом */}
         <div ref={(el) => { capRefs.current[0] = el; }} className={`${capBase} inset-x-0 top-0 pt-36 sm:pt-28`}>
           <div className="wrap-page">
-            <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#f3d07a]">Abai Bol Hackathon 2026 · кейс 3 · Алматы</p>
-            <h1 className="mt-4 max-w-[13ch] text-[clamp(2.5rem,7.4vw,5.25rem)] font-bold leading-[1.0] text-white [text-shadow:0_2px_24px_rgba(5,10,30,.55)]">
-              Город цветёт. <span className="text-[#f0be3e]">Пчёлам нечего&nbsp;есть.</span>
-            </h1>
+            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#f3d07a]">Глава 3 · Данные</p>
+            <h2 className="mt-4 max-w-[14ch] font-display text-[clamp(2.2rem,6.4vw,4.75rem)] font-bold leading-[1.0] tracking-[-0.02em] text-white [text-shadow:0_2px_24px_rgba(5,10,30,.55)]">
+              Сезон глазами <span className="text-[#f0be3e]">пчелы</span>
+            </h2>
             <p className="mt-5 max-w-[46ch] text-lg text-white/85 [text-shadow:0_1px_10px_rgba(5,10,30,.9)]">
-              В центре Алматы тысячи деревьев, но с августа для пчёл здесь пусто. Пролетите над городом и посмотрите сезон их глазами.
+              Опуститесь с гор в центр Алматы. Каждое здание и дерево здесь — из реальных данных. Листайте: с марта по октябрь.
             </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <ButtonLink href="/map" variant="pollen" size="lg"><IconMap size={20} />Открыть карту района</ButtonLink>
-              <ButtonLink href="/scan" size="lg" className="!border-white/30 !bg-white/10 !text-white hover:!border-white"><IconScan size={20} />Проверить фото улицы</ButtonLink>
-            </div>
           </div>
         </div>
         <div ref={hintRef} className="absolute inset-x-0 bottom-24 flex flex-col items-center gap-2 text-white/80 lg:bottom-10" aria-hidden>
