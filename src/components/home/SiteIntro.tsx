@@ -1,15 +1,20 @@
 "use client";
 
 // Интро главной: живое видео по кругу, одна фраза и кнопка «Войти». «Войти» включает гул пчёл
-// (его рисует и озвучивает сцена CityIntro ниже, событие pc-sound) и впускает на сайт.
-// Показывается один раз за сессию; повторный заход сразу открывает сайт.
-import { useCallback, useEffect, useRef, useState } from "react";
+// (синтезируется в браузере, аудиофайлов нет) и впускает на сайт. Потом звук выключается кнопкой
+// в углу. Интро показывается один раз за сессию.
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Hum } from "@/components/intro/hum";
 
 const PHRASE = ["В", "Алматы", "пчёлам", "не", "хватает", "цветов."];
 const KEY = "pc-intro";
+const LEVEL = 0.8;
+
+let hum: Hum | null = null;
 
 export function SiteIntro() {
   const [phase, setPhase] = useState<"show" | "leaving" | "gone">("show");
+  const [sound, setSound] = useState(false);
   const enterRef = useRef<HTMLButtonElement>(null);
 
   // уже заходили в этой сессии — интро не показываем
@@ -26,14 +31,17 @@ export function SiteIntro() {
     return () => { clearTimeout(t); delete document.documentElement.dataset.introOpen; };
   }, []);
 
+  const soundOn = useCallback(() => { hum ??= new Hum(); hum.start(); hum.level(LEVEL); setSound(true); }, []);
+  const soundOff = useCallback(() => { hum?.stop(); setSound(false); }, []);
+
   const enter = useCallback((withSound: boolean) => {
     try { sessionStorage.setItem(KEY, "1"); } catch {}
-    if (withSound) dispatchEvent(new Event("pc-sound"));
+    if (withSound) soundOn();
     scrollTo(0, 0);
     setPhase("leaving");
     delete document.documentElement.dataset.introOpen;
     setTimeout(() => setPhase("gone"), 1100);
-  }, []);
+  }, [soundOn]);
 
   useEffect(() => {
     if (phase !== "show") return;
@@ -42,48 +50,72 @@ export function SiteIntro() {
     return () => removeEventListener("keydown", onKey);
   }, [phase, enter]);
 
-  if (phase === "gone") return null;
-  return (
-    <div role="dialog" aria-modal="true" aria-labelledby="intro-phrase"
-      className={`site-intro fixed inset-0 z-[60] overflow-hidden bg-[#0b0d0c] text-white ${phase === "leaving" ? "site-intro-out" : ""}`}>
-      <video className="intro-video absolute inset-0 h-full w-full object-cover" src="/video/bee-macro.mp4"
-        autoPlay muted loop playsInline preload="auto" aria-hidden />
-      {/* виньетка: текст читается на любом кадре */}
-      <div aria-hidden className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_45%,rgba(11,13,12,.25)_0%,rgba(11,13,12,.7)_70%,rgba(11,13,12,.92)_100%)]" />
+  // вкладка скрыта — тишина; вернулись — гул снова
+  useEffect(() => {
+    if (!sound) return;
+    const onVis = () => { if (document.hidden) hum?.stop(); else { hum?.start(); hum?.level(LEVEL); } };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [sound]);
 
-      <div className="relative flex h-full flex-col items-center justify-center px-5 text-center">
-        <p className="intro-fade font-mono text-[12px] uppercase tracking-[0.22em] text-white/70" style={{ animationDelay: "0.3s" }}>
-          Pollinator City · Алматы
-        </p>
-        <h1 id="intro-phrase" className="mt-5 max-w-[16ch] text-[2.5rem] font-bold leading-[1.05] tracking-[-0.02em] [text-wrap:balance] sm:text-[4.25rem] lg:text-[5.5rem]">
-          {PHRASE.map((w, i) => (
-            <span key={i} className="intro-word">
-              <span style={{ animationDelay: `${0.7 + i * 0.12}s` }}>{w}</span>{" "}
-            </span>
-          ))}
-        </h1>
-        <div className="intro-fade mt-10 flex flex-wrap items-center justify-center gap-3" style={{ animationDelay: "1.9s" }}>
-          <button ref={enterRef} type="button" onClick={() => enter(true)}
-            className="inline-flex min-h-14 items-center gap-2.5 rounded-full bg-[#F2C14E] px-7 text-[17px] font-semibold text-[#1E1500] shadow-[0_10px_40px_-10px_rgba(242,193,78,.7)] transition-transform hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
-            <SoundIcon /> Войти
-          </button>
-          <button type="button" onClick={() => enter(false)}
-            className="inline-flex min-h-12 items-center rounded-full px-5 text-[15px] font-medium text-white/75 underline-offset-4 hover:text-white hover:underline">
-            без звука
-          </button>
+  // уход со страницы — звук выключаем
+  useEffect(() => () => { hum?.stop(); }, []);
+
+  return (
+    <>
+      {phase !== "gone" && (
+        <div role="dialog" aria-modal="true" aria-labelledby="intro-phrase"
+          className={`site-intro fixed inset-0 z-[60] overflow-hidden bg-[#0d0b07] text-white ${phase === "leaving" ? "site-intro-out" : ""}`}>
+          <video className="intro-video absolute inset-0 h-full w-full object-cover" src="/video/bee-macro.mp4" poster="/video/posters/bee-macro.jpg"
+            autoPlay muted loop playsInline preload="auto" aria-hidden />
+          {/* виньетка: текст читается на любом кадре */}
+          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_45%,rgba(13,11,7,.25)_0%,rgba(13,11,7,.7)_70%,rgba(13,11,7,.92)_100%)]" />
+
+          <div className="relative flex h-full flex-col items-center justify-center px-5 text-center">
+            <p className="intro-fade font-mono text-[12px] uppercase tracking-[0.22em] text-honey" style={{ animationDelay: "0.3s" }}>
+              Pollinator City · Алматы
+            </p>
+            <h1 id="intro-phrase" className="mt-5 max-w-[14ch] text-[3rem] font-semibold leading-[1.02] [text-wrap:balance] sm:text-[5rem] lg:text-[6.5rem]">
+              {PHRASE.map((w, i) => (
+                <Fragment key={i}>
+                  <span className="intro-word">
+                    <span className={i >= 4 ? "italic text-honey" : ""} style={{ animationDelay: `${0.7 + i * 0.12}s` }}>{w}</span>
+                  </span>{i < PHRASE.length - 1 ? " " : ""}
+                </Fragment>
+              ))}
+            </h1>
+            <div className="intro-fade mt-10 flex flex-wrap items-center justify-center gap-3" style={{ animationDelay: "1.9s" }}>
+              <button ref={enterRef} type="button" onClick={() => enter(true)}
+                className="btn-honey min-h-14 px-8 text-[17px] shadow-[0_10px_40px_-10px_rgba(233,185,73,.7)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                <SoundIcon on /> Войти
+              </button>
+              <button type="button" onClick={() => enter(false)}
+                className="inline-flex min-h-12 items-center rounded-full px-5 text-[15px] font-medium text-white/75 underline-offset-4 hover:text-white hover:underline">
+                без звука
+              </button>
+            </div>
+          </div>
+          <p className="intro-fade absolute inset-x-0 bottom-6 px-16 text-center text-[12px] text-white/55" style={{ animationDelay: "2.4s" }}>
+            Наденьте наушники — услышите город так, как слышит его пчела
+          </p>
         </div>
-      </div>
-      <p className="intro-fade absolute inset-x-0 bottom-6 px-16 text-center text-[12px] text-white/55" style={{ animationDelay: "2.4s" }}>
-        Наденьте наушники — услышите город так, как слышит его пчела
-      </p>
-    </div>
+      )}
+
+      {phase === "gone" && (
+        <button type="button" onClick={sound ? soundOff : soundOn} aria-pressed={sound} aria-label={sound ? "Выключить гул пчёл" : "Включить гул пчёл"}
+          className="no-print fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-4 z-40 grid size-12 place-items-center rounded-full border border-white/20 bg-black/55 text-honey backdrop-blur-md transition-colors hover:border-honey lg:bottom-6 lg:left-6">
+          <SoundIcon on={sound} />
+        </button>
+      )}
+    </>
   );
 }
 
-function SoundIcon() {
+function SoundIcon({ on }: { on: boolean }) {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7" /><path d="M19 6a8.5 8.5 0 0 1 0 12" />
+      <path d="M4 9v6h4l5 4V5L8 9H4z" />
+      {on ? <><path d="M16.5 8.5a5 5 0 0 1 0 7" /><path d="M19 6a8.5 8.5 0 0 1 0 12" /></> : <path d="M17 9l5 6M22 9l-5 6" />}
     </svg>
   );
 }
