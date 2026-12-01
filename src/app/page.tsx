@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BeforeAfter, Counter, Reveal } from "@/components/home/Bits";
+import { BeeFlight } from "@/components/home/BeeFlight";
 import { Story } from "@/components/home/Story";
 import { IconArrow, IconDoc, IconMap } from "@/components/icons";
 import { CityIntro } from "@/components/intro/CityIntro";
@@ -13,6 +14,9 @@ export default function Home() {
   const { recs } = getDistrict();
   return (
     <>
+      {/* 0. Полёт пчелы по Алматы: видео по прокрутке */}
+      <BeeFlight />
+
       {/* 1. Сезон глазами пчелы: сцена по прокрутке */}
       <CityIntro />
 
