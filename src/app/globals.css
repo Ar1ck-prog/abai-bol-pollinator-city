@@ -1,4 +1,4 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
 /* Токены описаны в DESIGN.md. Меняем значение там и здесь одновременно. */
 :root {
@@ -345,9 +345,12 @@ body:has(#map-root) .site-footer { display: none; }
   .site-intro-out { animation-duration: .01s; }
 }
 /* ── Главная: слайды ── */
-:root:has(.slides) { scroll-snap-type: y proximity; }
-@keyframes kenburns { from { transform: scale(1.02) translate3d(0,0,0); } to { transform: scale(1.12) translate3d(-1.5%,-1%,0); } }
-.slide-kenburns { animation: kenburns 22s ease-in-out infinite alternate; }
+/* слайды на весь экран: страница сама не прокручивается, подвал на главной не нужен */
+:root:has(.slides) { overflow: hidden; overscroll-behavior: none; }
+body:has(.slides) .site-footer { display: none; }
+/* размер заголовка зависит и от ширины, и от высоты экрана — слайд всегда помещается */
+.slide-title { font-size: clamp(2.1rem, min(6.6vw, 8.4vh), 5.75rem); }
+.slide-title-sm { font-size: clamp(1.9rem, min(5.4vw, 6.6vh), 4.5rem); }
 .slide h2, .slide h1 { font-weight: 600; letter-spacing: -0.01em; line-height: 1.04; }
 .slide em { font-style: italic; color: #e9b949; }
 .slide .tabular { font-variant-numeric: tabular-nums; }
@@ -356,4 +359,3 @@ body:has(#map-root) .site-footer { display: none; }
 .btn-line { display: inline-flex; min-height: 3.25rem; align-items: center; gap: .6rem; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); color: #fff; padding: 0 1.5rem; font-weight: 600; font-size: 1rem; transition: border-color .2s, background .2s; }
 .btn-line:hover { border-color: #e9b949; background: rgba(233,185,73,.08); }
 .hatch-honey { background: repeating-linear-gradient(135deg, rgba(233,185,73,.9) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 1px rgba(233,185,73,.9); }
-@media (prefers-reduced-motion: reduce) { .slide-kenburns { animation: none; } :root:has(.slides) { scroll-snap-type: none; } }

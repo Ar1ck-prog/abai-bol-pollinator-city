@@ -5,15 +5,9 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { IconCheck, IconCoin, IconScan } from "../icons";
 import { btn } from "../ui";
+import { SHOP } from "@/lib/shop";
 import { confetti, earn, resetWallet, spend, useWallet } from "@/lib/wallet";
 
-const SHOP = [
-  { id: "bus", n: "Поездка на автобусе", d: "2 поездки по городу", c: 100 },
-  { id: "coffee", n: "Кофе у партнёра", d: "в кофейнях-партнёрах проекта", c: 150 },
-  { id: "garden", n: "Скидка 10% в садовом центре", d: "на семена и саженцы медоносов", c: 250 },
-  { id: "tree", n: "Саженец липы", d: "посадим у вашего дома весной", c: 300 },
-  { id: "bot", n: "Билет в ботанический сад", d: "взрослый, на один день", c: 400 },
-];
 
 // Смоделированные жители района для демо-рейтинга (на сайте подписано).
 const NEIGHBORS = [
