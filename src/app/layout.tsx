@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Manrope, Unbounded } from "next/font/google";
+import { JetBrains_Mono, Manrope, Playfair_Display } from "next/font/google";
 import { ViewTransition } from "react";
 import { Footer } from "@/components/site/Footer";
 import { Header, TabBar } from "@/components/site/Nav";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
-const unbounded = Unbounded({ variable: "--font-unbounded", subsets: ["latin", "cyrillic"], weight: ["500", "700"], display: "swap", preload: false });
+// Заголовки: антиква с кириллицей, одна на весь сайт
+const serif = Playfair_Display({ variable: "--font-serif", subsets: ["latin", "cyrillic"], weight: ["500", "600", "700"], style: ["normal", "italic"], display: "swap" });
 const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin", "cyrillic"], display: "optional" });
 const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin", "cyrillic"], weight: ["400", "600"], display: "swap", preload: false });
 
@@ -39,7 +40,7 @@ const themeScript = `try{var t=localStorage.getItem("pc-theme");if(t)document.do
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ru" suppressHydrationWarning className={`${unbounded.variable} ${manrope.variable} ${jetbrains.variable}`}>
+    <html lang="ru" suppressHydrationWarning className={`${serif.variable} ${manrope.variable} ${jetbrains.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

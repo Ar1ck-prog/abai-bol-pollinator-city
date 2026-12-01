@@ -4,10 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { MonthStrip } from "../MonthStrip";
-import { StreetScene } from "../StreetScene";
 import { IconCamera, IconCoin, IconPin, IconScan, IconSpark } from "../icons";
 import { btn } from "../ui";
-import { DEMO_RESULT, scorePoints, type AnalyzeResponse, type ScanObject } from "@/lib/scan";
+import { DEMO_PHOTO, DEMO_RESULT, scorePoints, type AnalyzeResponse, type ScanObject } from "@/lib/scan";
 import { PLANT_BY_ID, VALUE_LABEL, monthsText, photoOf } from "@/lib/species";
 import { earn, flyCoin, useWallet } from "@/lib/wallet";
 
@@ -129,9 +128,10 @@ export function ScanApp({ aiReady }: { aiReady: boolean }) {
       <section aria-labelledby="scan-h" className="rounded-xl border border-line bg-surface p-4 sm:p-6">
         <h2 id="scan-h" className="sr-only">Анализ фото</h2>
         {showMedia ? (
-          <div className={`relative overflow-hidden rounded-lg border border-line bg-sunken ${scanning ? "is-scanning" : ""}`}>
+          <div className={`relative overflow-hidden rounded-lg border border-line bg-sunken ${demo ? "mx-auto w-fit" : ""} ${scanning ? "is-scanning" : ""}`}>
             {demo ? (
-              <StreetScene uid="scan" className="block aspect-video w-full" />
+              // eslint-disable-next-line @next/next/no-img-element -- фото примера, рамки ИИ в долях кадра
+              <img src={DEMO_PHOTO} alt="Пример: улица в центре Алматы, тополь и карагачи" className="block h-auto max-h-[70vh] w-auto max-w-full" />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element -- локальное превью выбранного файла (blob:), next/image тут не нужен
               <img src={preview!} alt="Выбранное фото" className="block h-auto max-h-[70vh] w-full object-contain" />

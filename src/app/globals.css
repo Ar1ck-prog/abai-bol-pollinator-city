@@ -96,6 +96,7 @@
 }
 
 @theme inline {
+  --color-honey: #e9b949; /* главная: один медовый цвет */
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-sunken: var(--sunken);
@@ -119,7 +120,7 @@
   --color-t2: var(--t2);
   --color-t3: var(--t3);
 
-  --font-display: var(--font-unbounded), "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-serif), Georgia, "Times New Roman", serif;
   --font-sans: var(--font-manrope), "Segoe UI", system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, Consolas, monospace;
 
@@ -164,7 +165,8 @@ h2,
 h3 {
   font-family: var(--font-display);
   text-wrap: balance;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
+  font-weight: 600;
 }
 :focus-visible {
   outline: 2px solid var(--violet);
@@ -347,3 +349,35 @@ body:has(#map-root) .site-footer { display: none; }
 /* сцена под шапкой (≈65px) и над нижней панелью на телефоне (≈64px) */
 .stage { position: sticky; top: 65px; height: calc(100svh - 65px - 64px - env(safe-area-inset-bottom)); }
 @media (min-width: 1024px) { .stage { height: calc(100svh - 65px); } }
+
+/* ── Интро главной: видео по кругу, одна фраза, «Войти» ── */
+@keyframes intro-word { from { transform: translateY(110%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes intro-fade { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes intro-zoom { from { transform: scale(1.04); } to { transform: scale(1.14); } }
+@keyframes intro-out { to { opacity: 0; transform: scale(1.06); filter: blur(6px); } }
+.intro-word { display: inline-block; overflow: hidden; vertical-align: bottom; padding-bottom: .1em; margin-bottom: -.1em; }
+.intro-word > span { display: inline-block; animation: intro-word 1s cubic-bezier(.16,.84,.24,1) both; }
+.intro-fade { animation: intro-fade .9s cubic-bezier(.16,.84,.24,1) both; }
+.intro-video { animation: intro-zoom 24s ease-in-out infinite alternate; }
+.site-intro-out { animation: intro-out 1s cubic-bezier(.6,0,.4,1) forwards; pointer-events: none; }
+:root[data-intro-open] { overflow: hidden; }
+:root[data-intro-seen] .site-intro { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .intro-word > span, .intro-fade, .intro-video { animation: none; }
+  .site-intro-out { animation-duration: .01s; }
+}
+/* ── Главная: слайды ── */
+/* слайды на весь экран: страница сама не прокручивается, подвал на главной не нужен */
+:root:has(.slides) { overflow: hidden; overscroll-behavior: none; }
+body:has(.slides) .site-footer { display: none; }
+/* размер заголовка зависит и от ширины, и от высоты экрана — слайд всегда помещается */
+.slide-title { font-size: clamp(2.1rem, min(6.6vw, 8.4vh), 5.75rem); }
+.slide-title-sm { font-size: clamp(1.9rem, min(5.4vw, 6.6vh), 4.5rem); }
+.slide h2, .slide h1 { font-weight: 600; letter-spacing: -0.01em; line-height: 1.04; }
+.slide em { font-style: italic; color: #e9b949; }
+.slide .tabular { font-variant-numeric: tabular-nums; }
+.btn-honey { display: inline-flex; min-height: 3.25rem; align-items: center; gap: .6rem; border-radius: 999px; background: #e9b949; color: #1a1205; padding: 0 1.6rem; font-weight: 600; font-size: 1rem; transition: transform .2s, background .2s; }
+.btn-honey:hover { background: #f2c862; transform: translateY(-1px); }
+.btn-line { display: inline-flex; min-height: 3.25rem; align-items: center; gap: .6rem; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); color: #fff; padding: 0 1.5rem; font-weight: 600; font-size: 1rem; transition: border-color .2s, background .2s; }
+.btn-line:hover { border-color: #e9b949; background: rgba(233,185,73,.08); }
+.hatch-honey { background: repeating-linear-gradient(135deg, rgba(233,185,73,.9) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 1px rgba(233,185,73,.9); }

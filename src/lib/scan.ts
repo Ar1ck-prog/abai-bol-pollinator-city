@@ -40,20 +40,21 @@ export function scorePoints(objects: ScanObject[], whiteSpot: boolean) {
   return { base: 10, perObject: per, whiteSpot, total };
 }
 
-/** Пример сканирования (та же улица, что в иллюстрации «до»). Показывается без ключа ИИ. */
+/** Фото для примера сканирования (реальная улица Алматы, фото команды). */
+export const DEMO_PHOTO = "/media/img/scan-5.webp";
+
+/** Пример сканирования фото DEMO_PHOTO. Показывается без ключа ИИ. Рамки размечены по этому фото. */
 export const DEMO_RESULT: ScanResult = {
-  scene: "Улица в центре Алматы: арык, ряд деревьев вдоль тротуара, вид на горы",
-  greenShare: 38,
+  scene: "Улица в центре Алматы: старый тополь у дороги, карагачи вдоль тротуара, жилой дом",
+  greenShare: 41,
   objects: [
-    { label: "Тополь", species: "topol", kind: "tree", state: "здоров", blooming: false, value: 0, bloom: [4], box: [10, 18, 7.5, 59.5], confidence: 0.91 },
-    { label: "Карагач", species: "karagach", kind: "tree", state: "здоров", blooming: false, value: 0, bloom: [3, 4], box: [25.6, 37.8, 16.2, 39.6], confidence: 0.88 },
-    { label: "Тополь", species: "topol", kind: "tree", state: "здоров", blooming: false, value: 0, bloom: [4], box: [50, 18, 7.5, 59.5], confidence: 0.9 },
-    { label: "Карагач", species: "karagach", kind: "tree", state: "сухие ветки", blooming: false, value: 0, bloom: [3, 4], box: [65.5, 30.2, 17.5, 47.1], confidence: 0.84 },
-    { label: "Акация белая", species: "akaciya", kind: "tree", state: "цветёт", blooming: true, value: 3, bloom: [5, 6], box: [82.5, 35.1, 17.2, 42.2], confidence: 0.86 },
+    { label: "Тополь", species: "topol", kind: "tree", state: "старый, обрезан", blooming: false, value: 0, bloom: [4], box: [31, 26, 47, 50], confidence: 0.92 },
+    { label: "Карагач", species: "karagach", kind: "tree", state: "здоров", blooming: false, value: 0, bloom: [3, 4], box: [0, 42, 30, 34], confidence: 0.84 },
+    { label: "Карагач", species: "karagach", kind: "tree", state: "здоров", blooming: false, value: 0, bloom: [3, 4], box: [79, 35, 21, 35], confidence: 0.81 },
   ],
-  emptyMonths: [7, 8, 9, 10],
-  verdict: "Деревьев много, но корм для пчёл есть только в мае–июне, а один карагач сохнет.",
-  recommend: { plants: ["sofora", "issop", "ehinaceya"], text: "Заменить сухой карагач на софору, вдоль арыка посадить иссоп и эхинацею, чтобы закрыть июль–сентябрь." },
+  emptyMonths: [5, 6, 7, 8, 9, 10],
+  verdict: "Зелени много, но это тополь и карагачи: тень есть, а корма для пчёл нет с мая по октябрь.",
+  recommend: { plants: ["sofora", "issop", "ehinaceya"], text: "Вдоль тротуара посадить софору, на газоне иссоп и эхинацею, чтобы закрыть лето и осень." },
 };
 
 const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
