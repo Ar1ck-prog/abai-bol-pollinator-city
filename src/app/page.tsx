@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BeforeAfter, Counter, Reveal } from "@/components/home/Bits";
-import { BeeFlight } from "@/components/home/BeeFlight";
+import { SiteIntro } from "@/components/home/SiteIntro";
 import { Story } from "@/components/home/Story";
 import { IconArrow, IconDoc, IconMap } from "@/components/icons";
 import { CityIntro } from "@/components/intro/CityIntro";
@@ -9,13 +9,16 @@ import { ButtonLink, Simulated } from "@/components/ui";
 import { getDistrict, getSummary } from "@/lib/data.server";
 import { MONTH_IN, monthsInText, monthsText } from "@/lib/species";
 
+const INTRO_SEEN = `try{if(sessionStorage.getItem("pc-intro")==="1")document.documentElement.dataset.introSeen="1"}catch(e){}`;
+
 export default function Home() {
   const s = getSummary();
   const { recs } = getDistrict();
   return (
     <>
-      {/* 0. Полёт пчелы по Алматы: видео по прокрутке */}
-      <BeeFlight />
+      {/* 0. Интро: видео по кругу, одна фраза, «Войти» со звуком. Уже видели в этой сессии — скрыто до гидрации. */}
+      <script dangerouslySetInnerHTML={{ __html: INTRO_SEEN }} />
+      <SiteIntro />
 
       {/* 1. Сезон глазами пчелы: сцена по прокрутке */}
       <CityIntro />

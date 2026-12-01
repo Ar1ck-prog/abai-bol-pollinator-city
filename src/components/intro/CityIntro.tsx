@@ -197,6 +197,18 @@ export function CityIntro() {
     };
   }, []);
 
+  // «Войти» в интро главной включает гул (событие pc-sound, в том же клике — браузер разрешает звук)
+  useEffect(() => {
+    const on = () => {
+      humRef.current ??= new Hum();
+      humRef.current.start();
+      humRef.current.level(1);
+      setSound(true);
+    };
+    addEventListener("pc-sound", on);
+    return () => removeEventListener("pc-sound", on);
+  }, []);
+
   const toggleSound = () => {
     humRef.current ??= new Hum();
     if (sound) humRef.current.stop(); else humRef.current.start();
