@@ -56,6 +56,8 @@ const token = (n: string) => getComputedStyle(document.documentElement).getPrope
 const fitPadding = () => window.innerWidth >= 1024
   ? { top: 72, right: 404, bottom: 150, left: 24 }
   : { top: 68, right: 12, bottom: 190, left: 12 };
+// сетка корма полупрозрачная: под ней видны кварталы и кроны деревьев
+const HEAT_OP = 0.62;
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function hexA(hex: string, a: number) {
@@ -257,11 +259,32 @@ export class MapController {
 
     const tr = { duration: reduceMotion() ? 0 : 600, delay: 0 };
     for (const k of ["a", "b"] as const) {
-      map.addLayer({ id: `heat-${k}`, type: "fill", source: "cells", paint: { "fill-color": this.heatColor(this.month), "fill-opacity": k === this.active ? 1 : 0, "fill-opacity-transition": tr, "fill-antialias": false } }, before);
+      map.addLayer({ id: `heat-${k}`, type: "fill", source: "cells", paint: { "fill-color": this.heatColor(this.month), "fill-opacity": k === this.active ? HEAT_OP : 0, "fill-opacity-transition": tr, "fill-antialias": false } }, before);
     }
     map.addLayer({ id: "heat-hatch", type: "fill", source: "cells", filter: ["==", ["get", `h${this.month}`], 0], paint: { "fill-pattern": "hatch", "fill-opacity": 0.55 } }, before);
     map.addLayer({ id: "drone-fill", type: "fill", source: "drone", paint: { "fill-color": token("--violet"), "fill-opacity": 0.06 } }, before);
     map.addLayer({ id: "drone-line", type: "line", source: "drone", paint: { "line-color": token("--violet"), "line-width": 1.5, "line-dasharray": [3, 2] } }, before);
+    // кроны: мягкое пятно под каждой точкой — район читается как живой сад, а не как сетка точек
+    map.addLayer({
+      id: "tree-canopy", type: "circle", source: "trees",
+      paint: {
+        "circle-color": ["match", V, 0, dark ? "#3c5a3f" : "#7d9b6f", 1, dark ? "#4f7a46" : "#6f9a5a", -1, dark ? "#3f7d4c" : "#8fae84", dark ? "#5f9a4c" : "#5e9a4a"],
+        "circle-radius": ["interpolate", ["exponential", 1.6], ["zoom"], 13, 3.2, 16, 11, 18.5, 30],
+        "circle-blur": 0.55,
+        "circle-opacity": dark ? 0.8 : 0.6,
+        "circle-opacity-transition": tr,
+      },
+    }, before);
+    // цветение: янтарный ореол «дышит» у деревьев, которые цветут в выбранном месяце
+    map.addLayer({
+      id: "tree-bloom", type: "circle", source: "trees", filter: ["all", [">=", V, 1], bloomsIn(this.month)],
+      paint: {
+        "circle-color": "#f2b632",
+        "circle-radius": ["interpolate", ["exponential", 1.6], ["zoom"], 13, 6, 16, 18, 18.5, 46],
+        "circle-blur": 1,
+        "circle-opacity": 0.55,
+      },
+    }, before);
     map.addLayer({
       id: "trees", type: "circle", source: "trees",
       paint: {
@@ -325,13 +348,13 @@ export class MapController {
       // перекраска кроссфейдом двух слоёв: меняются только opacity, плавно
       const next = this.active === "a" ? "b" : "a";
       map.setPaintProperty(`heat-${next}`, "fill-color", this.heatColor(m));
-      map.setPaintProperty(`heat-${next}`, "fill-opacity", showHeat ? 1 : 0);
+      map.setPaintProperty(`heat-${next}`, "fill-opacity", showHeat ? HEAT_OP : 0);
       map.setPaintProperty(`heat-${this.active}`, "fill-opacity", 0);
       this.active = next;
     }
     if (initial) {
-      map.setPaintProperty("heat-a", "fill-opacity", this.active === "a" && showHeat ? 1 : 0);
-      map.setPaintProperty("heat-b", "fill-opacity", this.active === "b" && showHeat ? 1 : 0);
+      map.setPaintProperty("heat-a", "fill-opacity", this.active === "a" && showHeat ? HEAT_OP : 0);
+      map.setPaintProperty("heat-b", "fill-opacity", this.active === "b" && showHeat ? HEAT_OP : 0);
     }
     map.setFilter("heat-hatch", ["==", ["get", `h${m}`], 0]);
     map.setLayoutProperty("heat-hatch", "visibility", showHeat ? "visible" : "none");
@@ -340,7 +363,25 @@ export class MapController {
     map.setPaintProperty("trees", "circle-opacity", ["case", bare, 0, on, 1, 0.42]);
     map.setPaintProperty("trees", "circle-stroke-width", ["case", bare, 1, on, 0.9, 0]);
     map.setPaintProperty("trees", "circle-stroke-color", ["case", bare, token("--t0"), token("--ink")]);
+    // зимой у лиственных нет кроны; цветение — только у полезных видов в этом месяце
+    map.setPaintProperty("tree-canopy", "circle-opacity", ["case", bare, 0.1, isDark() ? 0.8 : 0.6]);
+    map.setFilter("tree-bloom", on);
+    this.startBloomPulse();
     this.deck?.update(m, this.plantings);
+  }
+
+  private pulseT = 0;
+  /** Ореол цветения медленно «дышит» (~10 кадров в секунду — достаточно для плавности, без нагрузки). */
+  private startBloomPulse() {
+    if (this.pulseT || reduceMotion() || this.opts.passive) return;
+    const t0 = performance.now();
+    this.pulseT = window.setInterval(() => {
+      const map = this.map;
+      if (this.destroyed || !map.getLayer("tree-bloom")) { clearInterval(this.pulseT); this.pulseT = 0; return; }
+      const k = (Math.sin((performance.now() - t0) / 700) + 1) / 2; // 0..1, период ~4.4 с
+      map.setPaintProperty("tree-bloom", "circle-opacity", 0.25 + k * 0.45);
+      map.setPaintProperty("tree-bloom", "circle-radius", ["interpolate", ["exponential", 1.6], ["zoom"], 13, 5 + k * 3, 16, 15 + k * 8, 18.5, 38 + k * 20]);
+    }, 100);
   }
 
   /** Полная модель (деревья, сетка) пришла в фоне: нужна симулятору и 3D. */
@@ -366,6 +407,8 @@ export class MapController {
     if (!map.getLayer("trees")) return;
     const vis = (id: string, on: boolean) => map.getLayer(id) && map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
     vis("trees", this.layers.has("trees"));
+    vis("tree-canopy", this.layers.has("trees"));
+    vis("tree-bloom", this.layers.has("trees"));
     vis("citizen", this.layers.has("citizen"));
     vis("drone-fill", this.layers.has("drone"));
     vis("drone-line", this.layers.has("drone"));
@@ -600,6 +643,7 @@ export class MapController {
     this.recMarkers.forEach((m) => m.remove());
     this.plantMarkers.forEach((m) => m.remove());
     cancelAnimationFrame(this.beeRaf);
+    clearInterval(this.pulseT);
     this.bees.forEach((b) => b.mk.remove());
     this.map.remove();
   }
