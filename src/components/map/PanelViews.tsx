@@ -16,6 +16,55 @@ const CTX = ["отдельное дерево", "аллея вдоль улиц�
 const SRC: [number, string][] = [[8, "фото жителя"], [16, "наблюдение GBIF"]];
 const fmt = (ll: [number, number]) => `${ll[1].toFixed(5)}, ${ll[0].toFixed(5)}`;
 
+const DIRS = ["севера", "северо-востока", "востока", "юго-востока", "юга", "юго-запада", "запада", "северо-запада"];
+
+/** Ближайшая ячейка, где в месяце m есть корм: расстояние по прямой и откуда летит пчела. */
+function nearestFood(model: DistrictData, stats: CellStats[], from: number, m: number, meta: Meta) {
+  const a = model.cells[from];
+  if (!a) return null;
+  let best = -1, bd = Infinity;
+  stats.forEach((s, i) => {
+    if (i === from || model.cells[i].wet || s.f[m] <= 0) return;
+    const c = model.cells[i], d = Math.hypot(c.cx - a.cx, c.cy - a.cy);
+    if (d < bd) { bd = d; best = i; }
+  });
+  if (best < 0) return null;
+  const b = model.cells[best];
+  // y растёт к югу; угол от точки корма к нашей точке → откуда прилетит пчела
+  const ang = (Math.atan2(b.cx - a.cx, -(b.cy - a.cy)) * 180) / Math.PI;
+  const dir = DIRS[Math.round(((ang + 360) % 360) / 45) % 8];
+  const name = b.park >= 0 ? meta.parks[b.park]?.n : b.street >= 0 ? meta.names[b.street] : null;
+  return { m: Math.round(bd / 10) * 10, dir, name };
+}
+
+function PlaceLinks({ ll }: { ll: [number, number] }) {
+  const [lng, lat] = ll;
+  return (
+    <span className="flex flex-wrap gap-x-3">
+      <a href={`https://www.openstreetmap.org/?mlat=${lat.toFixed(5)}&mlon=${lng.toFixed(5)}#map=18/${lat.toFixed(5)}/${lng.toFixed(5)}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">OpenStreetMap ↗</a>
+      <a href={`https://www.google.com/maps/@${lat.toFixed(6)},${lng.toFixed(6)},180m/data=!3m1!1e3`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">спутник ↗</a>
+    </span>
+  );
+}
+
+function FoodFacts({ model, stats, cell, month, meta }: { model: DistrictData | null; stats: CellStats[] | null; cell: number; month: number; meta: Meta }) {
+  if (!model || !stats || !stats[cell]) return null;
+  const st = stats[cell], c = model.cells[cell];
+  const m = SEASON.includes(month as never) ? month : 8;
+  const fed = SEASON.filter((x) => st.f[x] > 0).length;
+  const near = st.f[m] > 0 ? null : nearestFood(model, stats, cell, m, meta);
+  return (
+    <>
+      <Row k="Корм по сезону"><b className="tabular">{fed} из {SEASON.length}</b> месяцев (март–октябрь)</Row>
+      <Row k="Растений в 180 м">{st.green}, полезных {st.useful}{st.green ? ` (${Math.round((st.useful / st.green) * 100)}%)` : ""}</Row>
+      <Row k="Под дорогами">{c.road}% ячейки{c.street >= 0 && meta.names[c.street] ? `, ${meta.names[c.street]}` : ""}</Row>
+      {st.f[m] > 0
+        ? <Row k={`Корм в ${MONTH_IN[m]}`}>есть прямо здесь</Row>
+        : <Row k={`До корма в ${MONTH_IN[m]}`}>{near ? <>≈ {near.m} м{near.name ? ` — ${near.name}` : ""}; пчела летит сюда с {near.dir}{near.m > 600 ? " (дальше, чем летают дикие пчёлы)" : ""}</> : "в районе корма нет"}</Row>}
+    </>
+  );
+}
+
 function ValueBadge({ v }: { v: number }) {
   const cls = ["bg-sunken text-muted", "bg-sunken text-ink", "bg-pollen-soft text-pollen-ink", "bg-t3 text-white"][v];
   return <span className={`rounded-sm px-1.5 py-0.5 font-mono text-xs ${cls}`}>{VALUE_LABEL[v]}</span>;
@@ -166,10 +215,12 @@ export function DetailView({ sel, meta, recs, model, stats, plantings, month, gr
           ))}
         </ul>
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+          <Row k="Приоритет">№{r.index} из {recs.length}</Row>
           <Row k="Эффект">закрывает {r.closed.length} из {r.gaps.length} пустых месяцев</Row>
-          {r.hungry && <Row k="Зона">зелёная, но голодная: {r.green} растений рядом, полезных {r.useful}</Row>}
+          <FoodFacts model={model} stats={stats} cell={r.cell} month={month} meta={meta} />
           {r.replace && <Row k="Замена">тополя и карагачи при плановой замене заменить на липу или софору</Row>}
           <Row k="Координаты"><span className="font-mono text-xs">{fmt(ll)}</span></Row>
+          <Row k="Проверить"><PlaceLinks ll={ll} /></Row>
         </dl>
         <div className="flex flex-wrap gap-2 pt-1">
           <button type="button" onClick={() => onGrow(r.index)} disabled={done} className={btn("violet", "md", "flex-1")}>
@@ -196,11 +247,9 @@ export function DetailView({ sel, meta, recs, model, stats, plantings, month, gr
             <p className="text-muted">Месяцы, когда в радиусе 180 м что-то цветёт для пчёл:</p>
             <MonthStrip on={on} gaps={gaps} current={month} label="Корм в ячейке" />
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
-              <Row k="Растений рядом">{st.green}</Row>
-              <Row k="Полезных">{st.useful} {st.green ? `(${Math.round((st.useful / st.green) * 100)}%)` : ""}</Row>
-              <Row k="Бесполезных">{st.poor}</Row>
-              <Row k="Под дорогами">{c.road}% площади</Row>
+              <FoodFacts model={model} stats={stats} cell={sel.id} month={month} meta={meta} />
               {on.length !== before && <Row k="После посадок"><span className="text-fed-ink">было {before} мес. корма, стало {on.length}</span></Row>}
+              <Row k="Проверить"><PlaceLinks ll={toLL(meta, c.cx, c.cy)} /></Row>
             </dl>
             <button type="button" onClick={() => onPlantHere(sel.id)} className={btn("secondary", "md", "w-full")}>Посадить здесь в симуляторе</button>
           </>
