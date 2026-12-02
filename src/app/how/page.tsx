@@ -15,13 +15,13 @@ export const metadata: Metadata = {
 
 
 const TOC = [
+  ["limits", "Ограничения"],
   ["data", "Данные: что реально, что смоделировано"],
   ["ai", "Как работает ИИ"],
   ["grid", "Сетка корма"],
   ["recs", "Формула рекомендаций"],
   ["corridors", "Пчелиные коридоры"],
   ["points", "Баллы жителей"],
-  ["limits", "Ограничения"],
 ];
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -44,12 +44,40 @@ export default function HowPage() {
   const d = getDistrict();
   const { meta } = d;
   return (
-    <div className="wrap-page pb-8 pt-8 sm:pt-12">
+    <div className="how-atmo">
+    <div className="wrap-page relative pb-8 pt-8 sm:pt-12">
       <header className="max-w-[64ch]">
         <p className="eyebrow">Как работает</p>
-        <h1 className="mt-2 text-2xl font-bold sm:text-4xl">Откуда цифры на карте и как мы их считаем</h1>
-        <p className="mt-3 text-lg text-muted">Здесь всё по-честному: какие данные настоящие, какие смоделированы для прототипа, какие формулы стоят за каждым цветом на карте. Код расчёта один для карты, симулятора и отчёта.</p>
+        <h1 className="mt-2 text-3xl font-semibold sm:text-5xl sm:leading-[1.05]">Откуда цифры на карте и как мы их считаем</h1>
+        <p className="mt-4 text-lg text-muted">Какие данные настоящие, что смоделировано и какие формулы стоят за каждым цветом. Код расчёта один для карты, симулятора, отчёта и главной.</p>
       </header>
+
+      {/* сводка: те же числа, что на главной и на карте (getSummary) */}
+      <dl className="mt-8 grid max-w-4xl grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          [s.trees.toLocaleString("ru-RU"), "деревьев на карте центра"],
+          [String(s.identified), "с подтверждённым видом"],
+          [String(meta.cols * meta.rows), `ячеек ${meta.cellM} × ${meta.cellM} м`],
+          [`${s.reachBefore} → ${s.reachAfter}%`, "улиц с кормом до и после посадок"],
+        ].map(([v, t]) => (
+          <div key={t} className="how-card p-4 sm:p-5">
+            <dt className="sr-only">{t}</dt>
+            <dd className="font-display text-3xl font-semibold tabular-nums text-pollen-ink sm:text-4xl">{v}</dd>
+            <dd className="mt-1 text-sm text-muted">{t}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {/* ограничения — заметно и в начале, а не в конце */}
+      <aside id="limits" aria-labelledby="limits-h" className="how-card how-limits mt-6 max-w-4xl scroll-mt-24 p-5 sm:p-6">
+        <h2 id="limits-h" className="text-xl font-semibold sm:text-2xl">Ограничения, о которых мы знаем</h2>
+        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[15px]">
+          <li>Вид подтверждён только у {s.identified} из {s.trees.toLocaleString("ru-RU")} деревьев (наблюдения GBIF, фото жителей). Остальные не считаются ни полезными, ни бесполезными, поэтому корм по району занижен.</li>
+          <li>Радиус {FORAGE_R} м и порог {BEE_REACH} м общие для всех пчёл; у шмелей и медоносной пчелы дальность больше.</li>
+          <li>Клумба в модели весит как одно дерево той же ценности, так что эффект посадок мы скорее занижаем.</li>
+          <li>Рамки ИИ на фото приблизительные: модель может объединить два соседних дерева.</li>
+        </ul>
+      </aside>
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-16">
         <nav aria-label="Содержание" className="h-fit lg:sticky lg:top-24">
@@ -89,10 +117,19 @@ export default function HowPage() {
           </Section>
 
           <Section id="ai" title="Как работает ИИ">
-            <p>Фото жителя уходит на наш сервер (роут <code className="font-mono text-sm">/api/analyze</code>). Ключ ИИ хранится только на сервере, в браузер не попадает. Сервер отправляет снимок в Gemini Vision с инструкцией и строгой JSON-схемой ответа: вид, тип (дерево, куст, цветник), состояние, цветёт ли сейчас, рамка в процентах кадра.</p>
-            <p>Модель выбирает вид из нашей базы из 15 деревьев и 12 медоносов. Ценность для пчёл и месяцы цветения для известных видов берём из нашей базы, а не из ответа модели: так один и тот же вид всегда получает одну и ту же оценку.</p>
-            <p>Если модель перегружена (ответ 503), сервер переключается на следующую в цепочке; если первая молчит 7 секунд, параллельно стартует вторая. Если ключа нет, сайт показывает пример сканирования и прямо об этом пишет.</p>
-            <p>Отчёт для акимата (<code className="font-mono text-sm">/api/report</code>) устроен так же, но цифры и адреса в нём всегда из наших расчётов. ИИ пишет только связный текст: резюме, обоснования по точкам, первые шаги.</p>
+            <ol className="flex flex-wrap items-center gap-2 text-sm font-semibold" aria-label="Путь фото">
+              {["Фото жителя", "Gemini Vision", "Вид растения", "Оценка из нашей базы"].map((t, i) => (
+                <li key={t} className="flex items-center gap-2">{i > 0 && <span aria-hidden className="text-pollen-ink">→</span>}<span className="how-card rounded-full px-3 py-1.5">{t}</span></li>
+              ))}
+            </ol>
+            <p>ИИ только узнаёт растение на фото: вид выбирается из нашей базы (15 деревьев и 12 медоносов). Ценность для пчёл и месяцы цветения берём из базы, а не из ответа модели, поэтому один и тот же вид всегда получает одну оценку. В отчёте для акимата цифры и адреса тоже из наших расчётов, ИИ пишет только связный текст.</p>
+            <details className="more how-card px-4 py-3">
+              <summary className="flex cursor-pointer items-center justify-between gap-3 font-semibold">Для разработчиков</summary>
+              <div className="mt-3 space-y-3 text-[15px] text-muted">
+                <p>Фото уходит на роут <code className="font-mono text-sm">/api/analyze</code>; ключ ИИ хранится только на сервере. Сервер отправляет снимок в Gemini Vision со строгой JSON-схемой ответа: вид, тип (дерево, куст, цветник), состояние, цветёт ли сейчас, рамка в процентах кадра.</p>
+                <p>Если модель перегружена (ответ 503), сервер переключается на следующую в цепочке; если первая молчит 7 секунд, параллельно стартует вторая. Без ключа сайт показывает пример сканирования и прямо об этом пишет. Отчёт: <code className="font-mono text-sm">/api/report</code>.</p>
+              </div>
+            </details>
           </Section>
 
           <Section id="grid" title="Сетка корма">
@@ -105,7 +142,7 @@ export default function HowPage() {
             <p>Цвет ячейки: <b>нет корма</b> (0, оранжевый со штриховкой), <b>мало</b> (меньше 3), <b>есть</b> (3–7), <b>много</b> (8 и больше). Голод помечен штриховкой, а не только цветом: шкала читается при дальтонизме.</p>
             <p><b>Кормовой разрыв</b> района: месяцы сезона (март–октябрь), когда цветёт меньше 12% от пикового числа полезных деревьев. Сейчас это {monthsText(s.gapMonths)}:</p>
             <MonthStrip on={[3, 4, 5, 6, 7, 8, 9, 10].filter((m) => !s.gapMonths.includes(m as never))} gaps={s.gapMonths} label="Кормовой разрыв района" />
-            <p><b>«Голодная» зелёная зона</b>: в радиусе {FORAGE_R} м не меньше 12 деревьев, но полезных из них меньше 20%. Сейчас таких {s.hungryShare}% от зелёных ячеек.</p>
+            <p><b>«Голодная» зелёная зона</b>: в радиусе {FORAGE_R} м не меньше 12 деревьев, но полезных из них меньше 20%. Пока вид известен лишь у {s.identified} деревьев, под это правило попадает почти вся зелень центра; с каждым фото жителей оценка уточняется.</p>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-sm">
                 <caption className="mb-2 text-left text-sm font-semibold text-ink">Деревья района: ценность и цветение</caption>
@@ -149,18 +186,10 @@ export default function HowPage() {
             <p>Фото попадает в общую базу наблюдений только с согласия автора (галочка «Добавить фото на карту»). Одно и то же дерево на фото разных жителей считается один раз: в ячейке около 25 м вид учитывается столько раз, сколько его было на одном самом подробном снимке, а не суммой по всем фото.</p>
           </Section>
 
-          <Section id="limits" title="Ограничения, о которых мы знаем">
-            <ul className="list-disc space-y-2 pl-5">
-              <li>Вид подтверждён только у {s.identified} деревьев, поэтому корм по району занижен: деревья без вида не считаются ни полезными, ни бесполезными.</li>
-              <li>Рамки ИИ на фото приблизительные: модель видит кроны, но может объединить два соседних дерева.</li>
-              <li>Радиус {FORAGE_R} м и порог {BEE_REACH} м общие для всех пчёл; у шмелей и медоносной пчелы дальность больше.</li>
-              <li>Клумба в модели весит как одно дерево той же ценности. На деле 10 м² иссопа дают больше нектара, так что эффект посадок мы скорее занижаем.</li>
-              <li>Температура «−4°C» на иллюстрации улицы: оценка для примера, а не замер.</li>
-            </ul>
-            <p><Link href="/map" className="font-semibold underline underline-offset-4">Проверить всё это на карте</Link></p>
-          </Section>
+          <p className="border-t border-line pt-10"><Link href="/map" className="btn-honey">Проверить всё это на карте</Link></p>
         </div>
       </div>
+    </div>
     </div>
   );
 }
