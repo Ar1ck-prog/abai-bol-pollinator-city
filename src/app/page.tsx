@@ -56,7 +56,7 @@ export default function Home() {
         <Slide id="gorod" n={n("gorod")} total={T} label="Город">
           <h1 className="slide-title mt-5 max-w-[14ch]">Город цветёт. <em>Пчёлам нечего есть.</em></h1>
           <p className="lead mt-5 max-w-[44ch]">
-            В центре Алматы тысячи деревьев, но {monthsInText(s.gapMonths)} пчёлам здесь пусто. Мы находим голодные улицы и подсказываем, что посадить.
+            В центре Алматы тысячи деревьев, но {monthsInText(s.gapMonths)} подтверждённого корма для пчёл здесь нет. Мы находим голодные улицы и подсказываем, что посадить.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/map" className="btn-honey"><IconMap size={20} />Открыть карту</Link>
@@ -73,18 +73,21 @@ export default function Home() {
           <dl className="stagger mt-8 grid max-w-[48rem] grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="glass flex flex-col-reverse gap-1 p-5" style={vars({ "--i": 0 })}><dt className="text-sm text-white/70">деревьев на карте центра</dt>{" "}
               <dd className="m-0 font-display text-5xl font-semibold tabular"><CountUp to={s.trees} /></dd></div>
-            <div className="glass flex flex-col-reverse gap-1 p-5" style={vars({ "--i": 1 })}><dt className="text-sm text-white/70">из них кормят пчёл</dt>{" "}
+            <div className="glass flex flex-col-reverse gap-1 p-5" style={vars({ "--i": 1 })}><dt className="text-sm text-white/70">кормят пчёл — из {s.identified} деревьев с подтверждённым видом</dt>{" "}
               <dd className="m-0 font-display text-5xl font-semibold text-honey tabular"><CountUp to={s.usefulShare} suffix=" %" /></dd></div>
             <div className="glass flex flex-col-reverse gap-1 p-5" style={vars({ "--i": 2 })}><dt className="text-sm text-white/70">месяцы без корма</dt>{" "}
               <dd className="m-0 font-display text-4xl font-semibold italic text-honey">{monthsText(s.gapMonths)}</dd></div>
           </dl>
+          <p className="mt-4 max-w-[48rem] text-sm text-white/65">
+            Положения деревьев — OpenStreetMap. Вид подтверждён наблюдениями (GBIF) только у {s.identified} из {s.trees.toLocaleString("ru-RU")}: остальные ждут фото жителей, в расчёт корма они пока не входят.
+          </p>
         </Slide>
 
         {/* Календарь голода */}
         <Slide id="kalendar" n={n("kalendar")} total={T} label="Календарь">
           <h2 className="slide-title-sm mt-5 max-w-[16ch]">Год пчелы <em>с дырой посередине осени</em></h2>
           <p className="lead mt-4 max-w-[46ch]">
-            Сколько полезных деревьев цветёт в каждом месяце. Заштрихованы месяцы, когда пчёлам нечего есть.
+            Сколько полезных деревьев цветёт в каждом месяце — по деревьям с подтверждённым видом. Заштрихованы месяцы без корма.
           </p>
           <figure className="glass mt-8 max-w-[42rem] p-5 sm:p-6">
             {/* график только для глаз; те же данные словами — в списке для скринридеров и поисковиков */}
@@ -254,11 +257,10 @@ export default function Home() {
         {/* Эффект: одна огромная цифра по центру */}
         <Slide id="effekt" n={n("effekt")} total={T} label="Эффект">
           <div className="mx-auto flex max-w-[56rem] flex-col items-center text-center">
-            <h2 className="slide-title-sm mt-4 max-w-[18ch]">После посадок — <em>корм до октября</em></h2>
-            <p className="mt-6 font-mono text-[12px] uppercase tracking-[0.2em] text-honey">улиц с кормом после посадок</p>
+            <h2 className="slide-title-sm mt-4 max-w-[18ch]">После посадок — <em>корм до октября</em></h2>            <p className="mt-6 font-mono text-[12px] uppercase tracking-[0.2em] text-honey">улиц с кормом после посадок</p>
             <CountUp to={s.reachAfter} suffix="%" className="big-num font-display font-semibold leading-[0.85] text-honey tabular" />
             <p className="lead mt-6 max-w-[40ch]">
-              Сейчас <b className="text-white">{s.reachBefore} %</b>. Доля улиц центра, откуда пчела долетает до корма в самый голодный месяц, — после {recs.length} посадок, которые предлагает ИИ.
+              Сейчас <b className="text-white">{s.reachBefore} %</b>. Доля улиц центра, откуда пчела долетает до подтверждённого корма в самый голодный месяц, — после {recs.length} посадок, которые предлагает ИИ.
             </p>
             <div className="mt-7"><Link href="/map" className="btn-honey"><IconMap size={20} />Посадить в симуляторе</Link></div>
           </div>

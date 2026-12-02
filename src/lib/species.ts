@@ -24,7 +24,12 @@ export interface TreeSpecies {
   bloom: Month[];
   height: number; // м, для 3D
   conifer?: boolean;
+  /** вид не определён: дерево есть, но кормит ли оно пчёл, неизвестно — в расчёт корма не идёт */
+  unknown?: boolean;
 }
+
+/** Ключ дерева, у которого вид ещё никто не подтвердил. */
+export const UNKNOWN_SPECIES = "nv";
 
 export const TREE_SPECIES: Record<string, TreeSpecies> = {
   topol: { name: "Тополь", value: 0, bloom: [4], height: 24 },
@@ -42,6 +47,7 @@ export const TREE_SPECIES: Record<string, TreeSpecies> = {
   akaciya: { name: "Акация белая", value: 3, bloom: [5, 6], height: 12 },
   lipa: { name: "Липа", value: 3, bloom: [6, 7], height: 15 },
   sofora: { name: "Софора японская", value: 3, bloom: [7, 8], height: 12 },
+  nv: { name: "Вид не определён", value: 0, bloom: [], height: 11, unknown: true },
 };
 export const SPECIES_KEYS = Object.keys(TREE_SPECIES);
 

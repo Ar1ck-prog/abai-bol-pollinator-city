@@ -14,7 +14,7 @@ maplibregl.setWorkerUrl(`/vendor/maplibre-gl-worker-${maplibregl.getVersion()}.m
 
 export type LayerKey = "heat" | "trees" | "drone" | "car" | "pano" | "citizen" | "recs" | "corridors";
 export type Selection =
-  | { kind: "tree"; id: number; lngLat: [number, number]; props: { s: string; c: number; src: number; cf: number; st: number; pk: number } }
+  | { kind: "tree"; id: number; lngLat: [number, number]; props: { s: string; c: number; src: number; st: number; pk: number; v?: string } }
   | { kind: "cell"; id: number }
   | { kind: "rec"; id: number }
   | { kind: "car" | "pano"; id: number; props: { n: number; g: number; f: number } }
@@ -69,10 +69,12 @@ function hexA(hex: string, a: number) {
 // уходит в MapLibre по URL и парсится в воркере, главный поток его не трогает.
 const byKind = <T,>(f: (k: string) => T, fallback: T) =>
   ["match", ["get", "s"], ...SPECIES_KEYS.flatMap((k) => [k, f(k)]), fallback] as unknown as ExpressionSpecification;
-const V = byKind((k) => TREE_SPECIES[k].value, 0);
+// -1 — вид не определён: серая точка, в корм не идёт
+const V = byKind((k) => (TREE_SPECIES[k].unknown ? -1 : TREE_SPECIES[k].value), -1);
 const CONIFER = byKind((k) => (TREE_SPECIES[k].conifer ? 1 : 0), 0);
 const bloomsIn = (m: number) => byKind((k) => TREE_SPECIES[k].bloom.includes(m as never), false);
-const CITIZEN: ExpressionSpecification = [">=", ["%", ["get", "src"], 16], 8];
+// вид подтверждён: 8 — фото жителя, 16 — наблюдение GBIF
+const CITIZEN: ExpressionSpecification = [">=", ["get", "src"], 8];
 
 /** Штриховка для голодных ячеек: второй признак кроме цвета (дальтонизм). */
 function hatchImage(color: string) {
@@ -96,7 +98,7 @@ export class MapController {
   private month: number;
   private stats: CellStats[] | null = null;
   private active: "a" | "b" = "a";
-  private layers = new Set<LayerKey>(["heat", "trees", "drone", "citizen", "recs", "corridors"]);
+  private layers = new Set<LayerKey>(["heat", "trees", "citizen", "recs", "corridors"]);
   private recMarkers: maplibregl.Marker[] = [];
   private plantMarkers = new Map<string, maplibregl.Marker>();
   private recs: Recommendation[] = [];
@@ -263,7 +265,8 @@ export class MapController {
     map.addLayer({
       id: "trees", type: "circle", source: "trees",
       paint: {
-        "circle-color": ["match", V, 0, token("--t0"), 1, token("--t1"), 2, token("--t2"), token("--t3")],
+        "circle-color": ["match", V, -1, token("--muted"), 0, token("--t0"), 1, token("--t1"), 2, token("--t2"), token("--t3")],
+        "circle-opacity": ["case", ["<", V, 0], 0.45, 1],
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, ["case", [">=", V, 2], 1.8, 1.3], 16, ["case", [">=", V, 2], 4, 3.2], 18.5, ["case", [">=", V, 2], 9, 7]],
         "circle-stroke-color": token("--ink"),
       },

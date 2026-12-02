@@ -2,7 +2,7 @@
 // Чистые функции без DOM: работают и при статической генерации, и в браузере (симулятор).
 // Формулы те же, что в прототипе, описаны на странице /how.
 
-import { PLANTS, SEASON, TREE_SPECIES, type Month, type Plant } from "./species";
+import { PLANTS, SEASON, TREE_SPECIES, UNKNOWN_SPECIES, type Month, type Plant } from "./species";
 
 export interface Meta {
   bbox: [number, number, number, number];
@@ -123,9 +123,10 @@ export function parseCells(meta: Meta, fc: GeoFC): Cell[] {
 interface Source { x: number; y: number; value: number; bloom: readonly number[] }
 
 function sourcesOf(trees: Tree[], plantings: Planting[]): Source[] {
+  // value -1: дерево есть (зелень), но вид не определён — ни «полезным», ни «бесполезным» не считаем
   const out: Source[] = trees.map((t) => {
-    const sp = TREE_SPECIES[t.s];
-    return { x: t.x, y: t.y, value: sp.value, bloom: sp.bloom };
+    const sp = TREE_SPECIES[t.s] ?? TREE_SPECIES[UNKNOWN_SPECIES];
+    return { x: t.x, y: t.y, value: sp.unknown ? -1 : sp.value, bloom: sp.bloom };
   });
   for (const p of plantings) {
     const pl = PLANTS.find((q) => q.id === p.plantId);
@@ -171,6 +172,8 @@ export const heatClass = (v: number) => (v <= 0 ? 0 : v < 3 ? 1 : v < 8 ? 2 : 3)
 
 export interface District {
   trees: number;
+  /** у скольких деревьев вид подтверждён наблюдением */
+  identified: number;
   usefulShare: number;
   bloomByMonth: number[]; // 13 элементов, [m] — число цветущих полезных растений
   gapMonths: Month[];
@@ -184,7 +187,7 @@ export function computeDistrict(cells: Cell[], stats: CellStats[], trees: Tree[]
   const bloom = new Array(13).fill(0);
   for (const t of trees) {
     const sp = TREE_SPECIES[t.s];
-    if (sp.value >= 2) for (const m of sp.bloom) bloom[m]++;
+    if (sp && !sp.unknown && sp.value >= 2) for (const m of sp.bloom) bloom[m]++;
   }
   for (const p of plantings) {
     const pl = PLANTS.find((q) => q.id === p.plantId);
@@ -193,7 +196,9 @@ export function computeDistrict(cells: Cell[], stats: CellStats[], trees: Tree[]
   // Разрыв считаем по исходному району: месяцы, где цветёт меньше 12% от пика.
   const max = Math.max(...SEASON.map((m) => bloom[m]));
   const gapMonths = SEASON.filter((m) => bloom[m] < max * 0.12);
-  const useful = trees.filter((t) => TREE_SPECIES[t.s].value >= 2).length;
+  // доля полезных — среди деревьев с известным видом: про остальные мы честно не знаем
+  const known = trees.filter((t) => TREE_SPECIES[t.s] && !TREE_SPECIES[t.s].unknown);
+  const useful = known.filter((t) => TREE_SPECIES[t.s].value >= 2).length;
   let greenCells = 0, hungry = 0;
   stats.forEach((s, i) => {
     if (cells[i].wet || s.green < 12) return;
@@ -202,7 +207,8 @@ export function computeDistrict(cells: Cell[], stats: CellStats[], trees: Tree[]
   });
   return {
     trees: trees.length,
-    usefulShare: Math.round((useful / trees.length) * 100),
+    identified: known.length,
+    usefulShare: Math.round((useful / Math.max(1, known.length)) * 100),
     bloomByMonth: bloom,
     gapMonths,
     hungryShare: Math.round((hungry / Math.max(1, greenCells)) * 100),

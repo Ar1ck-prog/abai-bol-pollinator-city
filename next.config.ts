@@ -22,6 +22,15 @@ const nextConfig: NextConfig = {
         source: "/plants/:file*",
         headers: [{ key: "Cache-Control", value: "public, max-age=2592000, immutable" }],
       },
+      {
+        // видео и фото фонов: повторный заход на сайт не качает их заново
+        source: "/video/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }],
+      },
+      {
+        source: "/media/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }],
+      },
     ];
   },
   turbopack: {

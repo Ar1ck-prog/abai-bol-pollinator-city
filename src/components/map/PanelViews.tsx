@@ -13,7 +13,7 @@ import { KIND_LABEL, MONTH_IN, PLANTS, PLANT_BY_ID, SEASON, TREE_SPECIES, VALUE_
 import type { Selection } from "./controller";
 
 const CTX = ["отдельное дерево", "аллея вдоль улицы и арыка", "зелёный массив"];
-const SRC: [number, string][] = [[1, "дрон, 12 июля"], [2, "кадр из машины"], [4, "уличная панорама"], [8, "фото жителя"]];
+const SRC: [number, string][] = [[8, "фото жителя"], [16, "наблюдение GBIF"]];
 const fmt = (ll: [number, number]) => `${ll[1].toFixed(5)}, ${ll[0].toFixed(5)}`;
 
 function ValueBadge({ v }: { v: number }) {
@@ -71,7 +71,7 @@ export function DistrictView({ district, base, month, recs, onRec, coverage, gro
       <Link href="/report" className={btn("ink", "md", "w-full")}>Отчёт для акимата по этим точкам</Link>
       <p className="flex items-baseline gap-2 text-xs text-muted">
         <span className="inline-block size-2 shrink-0 rounded-full bg-pollen" aria-hidden />
-        Положения деревьев из OpenStreetMap. Виды деревьев и точки съёмки смоделированы, пока не обработаны реальные фото.
+        Положения деревьев из OpenStreetMap. Корм считается только по деревьям с подтверждённым видом (наблюдения GBIF и фото жителей).
       </p>
     </div>
   );
@@ -92,6 +92,7 @@ export function Legend() {
         {["нет (тополь, карагач, хвойные)", "низкая", "средняя", "высокая"].map((l, v) => (
           <li key={l} className="flex items-center gap-1.5"><i className={`rounded-full ${v >= 2 ? "size-3" : "size-2.5"}`} style={{ background: `var(--t${v})` }} aria-hidden />{l}</li>
         ))}
+        <li className="flex items-center gap-1.5"><i className="size-2.5 rounded-full opacity-50" style={{ background: "var(--muted)" }} aria-hidden />вид не определён</li>
       </ul>
     </div>
   );
@@ -105,19 +106,37 @@ export function DetailView({ sel, meta, recs, model, stats, plantings, month, gr
     return <p className="text-sm text-muted">Нажмите на дерево, ячейку сетки или фиолетовую метку рекомендации: здесь появится, что распознал ИИ и чего не хватает пчёлам.</p>;
   }
   if (sel.kind === "tree") {
-    const t = sel.props, sp = TREE_SPECIES[t.s];
+    const t = sel.props, sp = TREE_SPECIES[t.s] ?? TREE_SPECIES.nv;
     const where = t.pk >= 0 ? meta.parks[t.pk]?.n : CTX[t.c];
+    if (sp.unknown) {
+      return (
+        <div className="space-y-3 text-sm">
+          <p className="eyebrow">Дерево · OpenStreetMap</p>
+          <h2 className="font-display text-lg font-medium sm:text-xl">Вид не определён</h2>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+            <Row k="Где">{where}{t.st >= 0 && meta.names[t.st] ? `, ${meta.names[t.st]}` : ""}</Row>
+            <Row k="Координаты"><span className="font-mono text-xs">{fmt(sel.lngLat)}</span></Row>
+            <Row k="Источник">положение — OpenStreetMap</Row>
+          </dl>
+          <p className="text-muted">Какое это дерево, пока никто не подтвердил, поэтому в расчёт корма оно не входит. Сфотографируйте его — ИИ определит вид, и карта станет точнее.</p>
+          <Link href="/scan" className={btn("secondary", "md", "w-full")}>Сфотографировать дерево</Link>
+        </div>
+      );
+    }
     return (
       <div className="space-y-3 text-sm">
         <PlantPhoto id={t.s} alt={sp.name} sizes="(min-width:1024px) 360px, 100vw" className="-mx-4 -mt-1 aspect-video sm:-mx-5" />
-        <p className="eyebrow text-violet">Дерево · распознано ИИ</p>
+        <p className="eyebrow text-violet">Дерево · вид подтверждён</p>
         <h2 className="font-display text-lg font-medium sm:text-xl">{sp.name}</h2>
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
           <Row k="Польза для пчёл"><ValueBadge v={sp.value} /></Row>
           <Row k="Где">{where}{t.st >= 0 && meta.names[t.st] ? `, ${meta.names[t.st]}` : ""}</Row>
           <Row k="Координаты"><span className="font-mono text-xs">{fmt(sel.lngLat)}</span></Row>
-          <Row k="Уверенность"><span className="font-mono">{t.cf}%</span> <span className="text-xs text-muted">(смоделировано)</span></Row>
-          <Row k="Источник">{SRC.filter(([b]) => t.src & b).map(([, s]) => s).join(", ")}</Row>
+          <Row k="Источник">
+            {t.v && /^https:\/\/www\.gbif\.org\//.test(t.v)
+              ? <a href={t.v} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">наблюдение GBIF</a>
+              : SRC.filter(([b]) => t.src & b).map(([, s]) => s).join(", ") || "OpenStreetMap"}
+          </Row>
         </dl>
         <p className="text-muted">Цветение</p>
         {sp.bloom.length ? <MonthStrip on={sp.bloom} current={month} label={`${sp.name} цветёт`} /> : <p className="text-muted">не цветёт (хвойное)</p>}
@@ -200,7 +219,6 @@ export function DetailView({ sel, meta, recs, model, stats, plantings, month, gr
           <Row k="Зелень в кадре"><span className="font-mono">{p.g}%</span></Row>
           <Row k="Шаг съёмки">{sel.kind === "car" ? "20 м, GPS-метка" : "≈ 50 м, архив панорам"}</Row>
         </dl>
-        <p className="text-xs text-muted">Точки съёмки смоделированы вдоль реальных улиц: так будет выглядеть слой после проезда машины.</p>
       </div>
     );
   }

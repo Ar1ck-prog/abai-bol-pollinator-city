@@ -14,8 +14,23 @@ let hum: Hum | null = null;
 
 export function SiteIntro() {
   const [phase, setPhase] = useState<"show" | "leaving" | "gone">("show");
+  // сначала пчела подлетает к цветку (клип один раз), потом появляется фраза и «Войти»
+  const [landed, setLanded] = useState(false);
   const [sound, setSound] = useState(false);
   const enterRef = useRef<HTMLButtonElement>(null);
+  const loopRef = useRef<HTMLVideoElement>(null);
+
+  const land = useCallback(() => {
+    setLanded(true);
+    loopRef.current?.play().catch(() => {});
+  }, []);
+
+  // «меньше движения» — сразу экран входа; если клип не загрузился — не ждём дольше 9 с
+  useEffect(() => {
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t = setTimeout(land, reduced ? 0 : 9000);
+    return () => clearTimeout(t);
+  }, [land]);
 
   // уже заходили в этой сессии — интро не показываем
   useEffect(() => {
@@ -27,9 +42,14 @@ export function SiteIntro() {
       return () => clearTimeout(t);
     }
     document.documentElement.dataset.introOpen = "1";
-    const t = setTimeout(() => enterRef.current?.focus({ preventScroll: true }), 2600);
-    return () => { clearTimeout(t); delete document.documentElement.dataset.introOpen; };
+    return () => { delete document.documentElement.dataset.introOpen; };
   }, []);
+
+  useEffect(() => {
+    if (!landed) return;
+    const t = setTimeout(() => enterRef.current?.focus({ preventScroll: true }), 2600);
+    return () => clearTimeout(t);
+  }, [landed]);
 
   const soundOn = useCallback(() => { hum ??= new Hum(); hum.start(); hum.level(LEVEL); setSound(true); }, []);
   const soundOff = useCallback(() => { hum?.stop(); setSound(false); }, []);
@@ -68,16 +88,28 @@ export function SiteIntro() {
     <>
       {phase !== "gone" && (
         <div role="dialog" aria-modal="true" aria-labelledby="intro-phrase"
-          className={`site-intro fixed inset-0 z-[60] overflow-hidden bg-[#0b130f] text-white ${phase === "leaving" ? "site-intro-out" : ""}`}>
-          <video className="intro-video absolute inset-0 h-full w-full object-cover" poster="/video/web/posters/bee-macro.jpg"
-            autoPlay muted loop playsInline preload="auto" aria-hidden>
-            <source src="/video/web/bee-macro-m.mp4" media="(max-width: 767px)" type="video/mp4" />
-            <source src="/video/web/bee-macro.mp4" type="video/mp4" />
+          className={`site-intro fixed inset-0 z-[60] overflow-hidden bg-[#0b130f] text-white ${landed ? "intro-landed" : ""} ${phase === "leaving" ? "site-intro-out" : ""}`}>
+          {/* под низом — пчела на цветке по кругу; первый кадр совпадает с последним кадром подлёта */}
+          <video ref={loopRef} className="intro-video absolute inset-0 h-full w-full object-cover" muted loop playsInline preload="auto" aria-hidden>
+            <source src="/video/web/intro-loop-m.mp4" media="(max-width: 767px)" type="video/mp4" />
+            <source src="/video/web/intro-loop.mp4" type="video/mp4" />
           </video>
-          {/* виньетка: текст читается на любом кадре */}
-          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_45%,rgba(11,19,15,.25)_0%,rgba(11,19,15,.7)_70%,rgba(11,19,15,.92)_100%)]" />
+          {/* сверху — подлёт: пчела прилетает и садится, затем клип гаснет */}
+          <video className="intro-approach absolute inset-0 h-full w-full object-cover" poster="/video/web/posters/intro-approach.jpg"
+            autoPlay muted playsInline preload="auto" aria-hidden onEnded={land} onError={land}>
+            <source src="/video/web/intro-approach-m.mp4" media="(max-width: 767px)" type="video/mp4" />
+            <source src="/video/web/intro-approach.mp4" type="video/mp4" />
+          </video>
+          {/* виньетка: текст читается на любом кадре; темнеет, когда появляется фраза */}
+          <div aria-hidden className="intro-shade absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_45%,rgba(11,19,15,.25)_0%,rgba(11,19,15,.7)_70%,rgba(11,19,15,.92)_100%)]" />
 
-          <div className="intro-content relative flex h-full flex-col items-center justify-center px-5 text-center">
+          {!landed && (
+            <button type="button" onClick={land} className="ctl-glass absolute right-4 top-[calc(16px+env(safe-area-inset-top))] z-10 inline-flex min-h-11 items-center rounded-full px-5 text-sm font-medium">
+              Пропустить
+            </button>
+          )}
+
+          <div className="intro-content relative flex h-full flex-col items-center justify-center px-5 text-center" inert={!landed}>
             <p className="intro-fade font-mono text-[12px] uppercase tracking-[0.22em] text-honey" style={{ animationDelay: "0.3s" }}>
               Pollinator City · Алматы
             </p>

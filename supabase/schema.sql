@@ -61,6 +61,10 @@ alter table public.detections add column if not exists lng double precision;
 alter table public.detections add column if not exists h3 text;
 create index if not exists detections_photo_idx on public.detections(photo_id);
 create index if not exists detections_h3_idx on public.detections(h3);
+-- выборка растений в границах района для карты (observedPlants)
+create index if not exists detections_latlng_idx on public.detections(lat, lng) where lat is not null;
+-- рейтинг жителей (/api/leaderboard): топ по баллам
+create index if not exists profiles_points_idx on public.profiles(points desc) where points > 0;
 
 -- Журнал начисления баллов: одно начисление на фото, защита от двойного начисления
 create table if not exists public.point_events (

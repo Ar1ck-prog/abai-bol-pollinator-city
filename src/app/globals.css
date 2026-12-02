@@ -359,6 +359,12 @@ body:has(#map-root) .site-footer { display: none; }
 .intro-word > span { display: inline-block; animation: intro-word 1s cubic-bezier(.16,.84,.24,1) both; }
 .intro-fade { animation: intro-fade .9s cubic-bezier(.16,.84,.24,1) both; }
 .intro-video { animation: intro-zoom 24s ease-in-out infinite alternate; }
+/* интро в два акта: пчела подлетает к цветку (без текста), потом проявляются фраза и «Войти» */
+.site-intro:not(.intro-landed) .intro-word > span, .site-intro:not(.intro-landed) .intro-fade { animation-play-state: paused; }
+.intro-approach { transition: opacity 1s ease; }
+.intro-landed .intro-approach { opacity: 0; pointer-events: none; }
+.intro-shade { transition: opacity 1.4s ease; }
+.site-intro:not(.intro-landed) .intro-shade { opacity: .3; }
 /* уход интро: сначала гаснет фраза (0.25 с), потом фон; слайд под ним ждёт и появляется после */
 .site-intro-out { animation: intro-out .8s cubic-bezier(.6,0,.4,1) .25s forwards; pointer-events: none; }
 .intro-content { transition: opacity .25s ease, transform .25s ease; }

@@ -12,7 +12,7 @@ export interface Wallet {
 }
 
 const KEY = "pc-wallet-v2";
-const START: Wallet = { points: 120, history: [{ t: "Стартовый бонус (демо)", v: 120, at: 0 }], photos: 0, codes: [] };
+const START: Wallet = { points: 0, history: [], photos: 0, codes: [] };
 let cache: Wallet | null = null;
 const subs = new Set<() => void>();
 

@@ -23,6 +23,8 @@ export interface BootRec {
 export interface MapBoot {
   meta: Meta;
   trees: number;
+  /** у скольких деревьев вид подтверждён */
+  identified: number;
   usefulShare: number;
   hungryShare: number;
   bloomByMonth: number[];

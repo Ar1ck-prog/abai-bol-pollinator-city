@@ -4,10 +4,11 @@
 // Запуск: node scripts/convert-almaty.mjs
 // Результат: public/data/*.geojson и public/data/meta.json
 //
-// Что реально (OpenStreetMap, ODbL): положения деревьев, парки, улицы, сетка ячеек.
-// Что смоделировано: вид каждого дерева, точки съёмки машиной/панорамами,
-// уверенность ИИ, фото жителей. Генератор тот же, что в прототипе
-// (seed 20261130), поэтому виды совпадают с прототипом один в один.
+// Только реальные данные:
+//  - положения деревьев, парки, улицы, сетка ячеек — OpenStreetMap (ODbL);
+//  - вид дерева — только подтверждённый наблюдением (data/verified-trees.json, GBIF);
+//    у остальных деревьев вид «nv» — не определён, в расчёт корма они не идут.
+// Выдуманных видов, точек съёмки, «уверенности ИИ» и фото жителей больше нет.
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { gzipSync } from "node:zlib";
@@ -60,9 +61,26 @@ const inPoly = (x, y, f) => {
   return c;
 };
 
-const trees = D.trees.map(([x, y, c], i) => ({ id: i, x, y, ctx: c, s: pick(DIST[c]) }));
-const carPts = D.car.map(([x, y, n], i) => ({ x, y, n, f: 20400 + i }));
-const panoPts = D.pano.map(([x, y, n], i) => ({ x, y, n, f: 5100 + i }));
+const trees = D.trees.map(([x, y, c], i) => ({ id: i, x, y, ctx: c, s: "nv" }));
+// подтверждённые наблюдения: вид получает ближайшее дерево OSM в пределах 20 м (одно наблюдение — одно дерево);
+// если рядом дерева в OSM нет, наблюдение само становится деревом на карте
+const fromLL = (lng, lat) => [((lng - LON0) * M_PER_DEG_LNG) / D.scale, ((LAT0 - lat) * M_PER_DEG_LAT) / D.scale];
+const VER = JSON.parse(readFileSync("data/verified-trees.json", "utf8")).trees;
+let matched = 0, added = 0;
+for (const v of VER) {
+  const [x, y] = fromLL(v.lng, v.lat);
+  let best = null, bd = 20 / D.scale;
+  for (const t of trees) {
+    if (t.s !== "nv") continue;
+    const d = Math.hypot(t.x - x, t.y - y);
+    if (d < bd) { bd = d; best = t; }
+  }
+  if (best) { best.s = v.s; best.ver = v.ref; matched++; }
+  else { trees.push({ id: trees.length, x, y, ctx: 0, s: v.s, ver: v.ref }); added++; }
+}
+void DIST; void pick; // таблица состава озеленения осталась только для справки на /how
+const carPts = [];
+const panoPts = [];
 const park = D.parks.slice().sort((a, b) => b.a - a.a).find((p) => /панфилов/i.test(p.n)) || D.parks[0];
 const DR = { x: Math.max(0, park.cx - 260), y: Math.max(0, park.cy - 200), w: 520, h: 400 };
 const near = (pts, step) => {
@@ -83,31 +101,19 @@ const near = (pts, step) => {
 };
 const nearCar = near(carPts, 30), nearPano = near(panoPts, 30);
 const inDR = (t) => t.x >= DR.x && t.x <= DR.x + DR.w && t.y >= DR.y && t.y <= DR.y + DR.h;
-// источники: 1 дрон, 2 машина, 4 панорама, 8 житель
+// источники: 16 — наблюдение GBIF подтвердило вид; 0 — только положение из OSM
+const nearStreet = near(D.car.map(([x, y, n]) => ({ x, y, n })), 30);
 trees.forEach((t) => {
-  t.src = 0;
-  t.street = -1;
-  if (inDR(t)) t.src |= 1;
-  const c = nearCar(t.x, t.y, 22);
-  if (c) { t.src |= 2; t.street = c.n; }
-  const p = nearPano(t.x, t.y, 22);
-  if (p) { t.src |= 4; if (t.street < 0) t.street = p.n; }
-  if (rnd() < 0.05) t.src |= 8;
-  if (!t.src) t.src = 4;
-  t.conf = Math.round(72 + rnd() * 26);
+  t.src = t.ver ? 16 : 0;
+  // улица — по ближайшей точке осевой линии улицы (точки вдоль реальных улиц из прототипа)
+  t.street = nearStreet(t.x, t.y, 30)?.n ?? -1;
   t.park = -1;
   for (let i = 0; i < D.parks.length; i++) {
     const pk = D.parks[i];
     if (inPoly(t.x, t.y, pk.poly) && (t.park < 0 || pk.a < D.parks[t.park].a)) t.park = i;
   }
 });
-const gviAt = (x, y) => {
-  let c = 0;
-  for (const t of trees) if (Math.abs(t.x - x) < 35 && Math.abs(t.y - y) < 35) c++;
-  return Math.min(86, Math.round(5 + c * 4 + rnd() * 6));
-};
-carPts.forEach((p) => (p.g = gviAt(p.x, p.y)));
-panoPts.forEach((p) => (p.g = gviAt(p.x, p.y)));
+void inDR; void nearCar; void nearPano;
 
 // --- запись слоёв ---
 mkdirSync(OUT, { recursive: true });
@@ -121,7 +127,12 @@ const write = (name, obj) => {
 };
 
 write("trees.geojson", fc(trees.map((t) =>
-  pt(t.x, t.y, { s: t.s, c: t.ctx, src: t.src, cf: t.conf, st: t.street, pk: t.park }, t.id))));
+  // пустые значения не пишем: файл деревьев — самый тяжёлый на карте
+  pt(t.x, t.y, {
+    s: t.s, c: t.ctx,
+    ...(t.src ? { src: t.src } : {}), ...(t.street >= 0 ? { st: t.street } : {}), ...(t.park >= 0 ? { pk: t.park } : {}),
+    ...(t.ver ? { v: t.ver } : {}),
+  }, t.id))));
 
 const cols = Math.ceil(D.W / D.CS);
 const rows = D.cells.length / cols;
@@ -134,8 +145,6 @@ write("cells.geojson", fc(D.cells.map(([road, ni, pi, wet], i) => {
   };
 })));
 
-write("car.geojson", fc(carPts.map((p, i) => pt(p.x, p.y, { n: p.n, g: p.g, f: p.f }, i))));
-write("pano.geojson", fc(panoPts.map((p, i) => pt(p.x, p.y, { n: p.n, g: p.g, f: p.f }, i))));
 write("parks.geojson", fc(D.parks.map((p, i) => ({
   type: "Feature", id: i,
   geometry: { type: "Polygon", coordinates: [ring(p.poly)] },
@@ -143,7 +152,8 @@ write("parks.geojson", fc(D.parks.map((p, i) => ({
 }))));
 
 write("meta.json", {
-  source: "OpenStreetMap contributors, ODbL; виды деревьев и точки съёмки смоделированы (seed 20261130)",
+  source: "Положения: OpenStreetMap contributors, ODbL. Виды: только подтверждённые наблюдения GBIF.org; остальные не определены",
+  verified: { total: VER.length, matched, added },
   bbox: [toLL(0, D.H)[0], toLL(0, D.H)[1], toLL(D.W, 0)[0], toLL(D.W, 0)[1]], // [minLng, minLat, maxLng, maxLat]
   origin: [LON0, LAT0],
   mPerDeg: [M_PER_DEG_LNG, M_PER_DEG_LAT],
@@ -157,4 +167,4 @@ write("meta.json", {
 });
 
 console.table(sizes.map(([n, raw, gz]) => ({ file: n, kb: +(raw / 1024).toFixed(1), gzipKb: +(gz / 1024).toFixed(1) })));
-console.log(`деревьев ${trees.length}, ячеек ${D.cells.length} (${cols}×${rows}), кадров машины ${carPts.length}, панорам ${panoPts.length}`);
+console.log(`деревьев ${trees.length}, вид подтверждён у ${trees.filter((t) => t.s !== "nv").length} (привязано ${matched}, добавлено ${added}), ячеек ${D.cells.length} (${cols}×${rows})`);

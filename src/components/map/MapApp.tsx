@@ -22,13 +22,10 @@ type Snap = "peek" | "half" | "full";
 
 const LAYER_LIST: { key: LayerKey; label: string }[] = [
   { key: "heat", label: "Корм по сезону" },
-  { key: "trees", label: "Деревья (ИИ)" },
+  { key: "trees", label: "Деревья (OSM)" },
   { key: "recs", label: "Рекомендации" },
   { key: "corridors", label: "Пчелиные коридоры" },
-  { key: "drone", label: "Съёмка с дрона" },
-  { key: "citizen", label: "Фото жителей" },
-  { key: "car", label: "Фото из машины" },
-  { key: "pano", label: "Готовые панорамы" },
+  { key: "citizen", label: "Подтверждённые виды" },
 ];
 
 export default function MapApp({ boot }: { boot: MapBoot }) {
@@ -38,7 +35,7 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [month, setMonth] = useState(8);
-  const [layers, setLayers] = useState<Set<LayerKey>>(() => new Set(["heat", "trees", "drone", "citizen", "recs", "corridors"]));
+  const [layers, setLayers] = useState<Set<LayerKey>>(() => new Set(["heat", "trees", "citizen", "recs", "corridors"]));
   const [sel, setSel] = useState<Selection>(null);
   const [tab, setTab] = useState<Tab>("district");
   const [snap, setSnap] = useState<Snap>("peek");
@@ -81,7 +78,7 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
 
   // базовые цифры района посчитаны при сборке; при посадках пересчитываем на лету
   const baseDistrict = useMemo<District>(() => ({
-    trees: boot.trees, usefulShare: boot.usefulShare, bloomByMonth: boot.bloomByMonth, gapMonths: boot.gapMonths,
+    trees: boot.trees, identified: boot.identified, usefulShare: boot.usefulShare, bloomByMonth: boot.bloomByMonth, gapMonths: boot.gapMonths,
     hungryShare: boot.hungryShare, greenCells: 0, hungryCells: 0, plantings: 0,
   }), [boot]);
   const corrMonth = SEASON.includes(month as never) ? month : boot.hungryMonth;

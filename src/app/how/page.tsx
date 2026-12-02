@@ -13,12 +13,6 @@ export const metadata: Metadata = {
   alternates: { canonical: "/how" },
 };
 
-// веса видов по контексту: те же, что в scripts/convert-almaty.mjs
-const DIST: [string, [string, number][]][] = [
-  ["Отдельные деревья", [["lipa", 12], ["kashtan", 12], ["klen", 14], ["karagach", 14], ["el", 12], ["yablonya", 10], ["abrikos", 8], ["akaciya", 8], ["topol", 10]]],
-  ["Аллеи вдоль улиц и арыков", [["karagach", 26], ["topol", 18], ["klen", 14], ["yasen", 10], ["akaciya", 8], ["lipa", 8], ["kashtan", 6], ["bereza", 4], ["sofora", 3], ["abrikos", 3]]],
-  ["Зелёные массивы, парки", [["dub", 14], ["el", 14], ["sosna", 8], ["bereza", 10], ["klen", 12], ["yasen", 10], ["lipa", 10], ["kashtan", 6], ["topol", 8], ["yablonya", 4], ["iva", 4]]],
-];
 
 const TOC = [
   ["data", "Данные: что реально, что смоделировано"],
@@ -76,13 +70,12 @@ export default function HowPage() {
                   {[
                     ["Улицы, здания, парки, реки, положения деревьев", `OpenStreetMap (ODbL), центр Алматы ${(meta.sizeM[0] / 1000).toFixed(1)} × ${(meta.sizeM[1] / 1000).toFixed(1)} км, ${s.trees.toLocaleString("ru-RU")} деревьев`, "реальные"],
                     ["Подложка карты", "OpenFreeMap, стили liberty и dark", "реальные"],
-                    ["Вид каждого дерева", "Случайный выбор с весами по контексту (таблица ниже), фиксированный seed", "смоделировано"],
-                    ["Точки съёмки машиной и панорамы", "Расставлены вдоль реальных улиц с шагом 20 и 50 м", "смоделировано"],
-                    ["Фото жителей и уверенность ИИ на карте", "5% деревьев, уверенность 72–98%", "смоделировано"],
+                    ["Вид дерева", `Только подтверждённые наблюдения GBIF.org (iNaturalist и др., CC0/CC BY/CC BY-NC): ${s.identified} из ${s.trees.toLocaleString("ru-RU")} деревьев. У остальных вид не определён`, "реальные"],
+                    ["Фото жителей", "Supabase: фото, распознавания ИИ и баллы, рейтинг из базы", "реальные"],
                     ["Анализ загруженного фото", "Gemini Vision через наш сервер", "реальный ИИ"],
                     ["Месяцы цветения и ценность для пчёл", "Справочники по медоносам, сверены вручную", "справочные"],
                     ["Фото растений", "Wikimedia Commons, автор и лицензия на каждом снимке", "реальные"],
-                    ["Mapillary, NDVI Sentinel-2, дрон", "Следующий этап: заменят смоделированные виды", "план"],
+                    ["Mapillary, NDVI Sentinel-2, дрон", "Следующий этап: определят виды остальных деревьев", "план"],
                   ].map(([a, b, c]) => (
                     <tr key={a}>
                       <th scope="row" className="border-b border-line py-2.5 pr-3 text-left font-medium">{a}</th>
@@ -93,19 +86,7 @@ export default function HowPage() {
                 </tbody>
               </table>
             </div>
-            <p>Почему смоделировали виды: в OSM у деревьев центра почти нет тега вида. Чтобы показать механику, мы раздали виды по типичному составу озеленения: аллеи вдоль арыков в основном карагач и тополь, в парках дуб и хвойные. Веса в процентах:</p>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {DIST.map(([ctx, list]) => {
-                const sum = list.reduce((a, [, w]) => a + w, 0);
-                return (
-                  <div key={ctx} className="rounded-lg border border-line bg-surface p-3 text-sm">
-                    <p className="mb-2 font-semibold">{ctx}</p>
-                    <ul className="space-y-0.5">{list.map(([k, w]) => <li key={k} className="flex justify-between gap-2"><span>{TREE_SPECIES[k].name}</span><span className="font-mono text-muted">{Math.round((w / sum) * 100)}%</span></li>)}</ul>
-                  </div>
-                );
-              })}
-            </div>
-            <p>Когда пройдёт обработка реальных снимков, эти веса заменятся видами, которые ИИ распознал на фото. Формулы ниже от этого не меняются.</p>
+            <p>В OpenStreetMap у деревьев центра нет тега вида (мы проверили: ни у одного из {s.trees.toLocaleString("ru-RU")}). Угадывать мы не стали: вид у дерева появляется, только когда его подтвердило наблюдение GBIF в пределах 20 м или фото жителя, распознанное ИИ. Дерево без подтверждённого вида на карте серое и в расчёт корма не входит, поэтому «голодных» мест на карте может быть больше, чем на самом деле. Каждое новое фото делает карту точнее.</p>
           </Section>
 
           <Section id="ai" title="Как работает ИИ">
@@ -131,7 +112,7 @@ export default function HowPage() {
                 <caption className="mb-2 text-left text-sm font-semibold text-ink">Деревья района: ценность и цветение</caption>
                 <thead><tr className="text-left text-xs text-muted"><th scope="col" className="border-b border-line py-2 pr-3">Вид</th><th scope="col" className="border-b border-line py-2 pr-3">Для пчёл</th><th scope="col" className="border-b border-line py-2">Цветёт</th></tr></thead>
                 <tbody>
-                  {Object.entries(TREE_SPECIES).map(([k, t]) => (
+                  {Object.entries(TREE_SPECIES).filter(([, t]) => !t.unknown).map(([k, t]) => (
                     <tr key={k}><th scope="row" className="border-b border-line py-2 pr-3 text-left font-medium">{t.name}</th><td className="border-b border-line py-2 pr-3">{VALUE_LABEL[t.value]}</td><td className="border-b border-line py-2 font-mono text-xs">{t.bloom.length ? monthsText(t.bloom) : "не цветёт"}</td></tr>
                   ))}
                 </tbody>
@@ -171,7 +152,7 @@ export default function HowPage() {
 
           <Section id="limits" title="Ограничения, о которых мы знаем">
             <ul className="list-disc space-y-2 pl-5">
-              <li>Виды деревьев смоделированы, поэтому точные проценты по району пока иллюстрация механики, а не замер.</li>
+              <li>Вид подтверждён только у {s.identified} деревьев, поэтому корм по району занижен: деревья без вида не считаются ни полезными, ни бесполезными.</li>
               <li>Рамки ИИ на фото приблизительные: модель видит кроны, но может объединить два соседних дерева.</li>
               <li>Радиус {FORAGE_R} м и порог {BEE_REACH} м общие для всех пчёл; у шмелей и медоносной пчелы дальность больше.</li>
               <li>Клумба в модели весит как одно дерево той же ценности. На деле 10 м² иссопа дают больше нектара, так что эффект посадок мы скорее занижаем.</li>

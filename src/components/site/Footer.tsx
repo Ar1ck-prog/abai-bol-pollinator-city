@@ -15,7 +15,7 @@ export function Footer() {
         </div>
         <div className="max-w-[70ch] space-y-2 text-sm text-muted">
           <p>Улицы, парки и положения деревьев: © участники OpenStreetMap, лицензия ODbL. Подложка карты: OpenFreeMap.</p>
-          <p>Виды деревьев, точки съёмки, фото жителей, баллы и рейтинг в прототипе смоделированы. Как именно, написано на странице <Link className="underline underline-offset-4 hover:text-ink" href="/how">«Как работает»</Link>.</p>
+          <p>Виды деревьев: только подтверждённые наблюдения GBIF.org и фото жителей; дерево без подтверждённого вида в расчёт корма не входит. Откуда каждое число, написано на странице <Link className="underline underline-offset-4 hover:text-ink" href="/how">«Как работает»</Link>.</p>
           <p>Фото растений: Wikimedia Commons, автор и лицензия подписаны на каждом снимке.</p>
         </div>
       </div>

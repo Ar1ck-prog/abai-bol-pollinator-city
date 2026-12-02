@@ -45,6 +45,7 @@ export function getSummary() {
   const d = getDistrict();
   return {
     trees: d.district.trees,
+    identified: d.district.identified,
     usefulShare: d.district.usefulShare,
     gapMonths: d.district.gapMonths,
     hungryShare: d.district.hungryShare,
@@ -87,7 +88,7 @@ export function getMapBoot(): MapBoot {
   }
   return {
     meta,
-    trees: d.district.trees, usefulShare: d.district.usefulShare, hungryShare: d.district.hungryShare,
+    trees: d.district.trees, identified: d.district.identified, usefulShare: d.district.usefulShare, hungryShare: d.district.hungryShare,
     bloomByMonth: d.district.bloomByMonth, gapMonths: d.district.gapMonths, hungryMonth: d.hungryMonth,
     monthShare, coverage: d.coverage, reach, networks,
     recs: d.recs.map((r) => ({

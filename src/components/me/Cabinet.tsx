@@ -2,29 +2,30 @@
 
 import { LazyMotion, domAnimation, m, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { IconCheck, IconCoin, IconScan } from "../icons";
 import { btn } from "../ui";
+import type { Leaderboard } from "@/app/api/leaderboard/route";
 import { SHOP } from "@/lib/shop";
-import { confetti, earn, resetWallet, spend, useWallet } from "@/lib/wallet";
-
-
-// Смоделированные жители района для демо-рейтинга (на сайте подписано).
-const NEIGHBORS = [
-  ["Айгерим К.", 640], ["Дмитрий С.", 515], ["Мадина Т.", 470], ["Ерлан Б.", 395], ["Ольга П.", 310],
-  ["Тимур А.", 265], ["Жанар Е.", 210], ["Артём Н.", 150], ["Сауле М.", 95],
-] as const;
+import { confetti, resetWallet, spend, useWallet } from "@/lib/wallet";
 
 export function Cabinet() {
   const w = useWallet();
   const reduce = useReducedMotion();
   const [pending, setPending] = useState<string | null>(null);
   const [last, setLast] = useState<{ item: string; code: string } | null>(null);
+  // рейтинг — настоящие жители из базы; выдуманных соседей нет
+  const [lb, setLb] = useState<Leaderboard | null>(null);
+  useEffect(() => {
+    const ac = new AbortController();
+    fetch("/api/leaderboard", { signal: ac.signal }).then((r) => r.json()).then(setLb).catch(() => {});
+    return () => ac.abort();
+  }, []);
 
   const board = useMemo(() => {
-    const rows = [...NEIGHBORS.map(([n, p]) => ({ n, p, me: false })), { n: "Вы", p: w.points, me: true }];
+    const rows = [...(lb?.rows ?? []).map((r) => ({ n: r.n, p: r.p, me: false })), { n: "Вы", p: w.points, me: true }];
     return rows.sort((a, b) => b.p - a.p);
-  }, [w.points]);
+  }, [lb, w.points]);
   const place = board.findIndex((r) => r.me) + 1;
   const nextUp = place > 1 ? board[place - 2] : null;
 
@@ -52,7 +53,6 @@ export function Cabinet() {
           {nextUp && <p className="mt-3 text-sm text-muted">До {place - 1}-го места: {nextUp.p - w.points + 1} баллов. Это примерно {Math.ceil((nextUp.p - w.points + 1) / 25)} фото улиц с деревьями.</p>}
           <div className="mt-5 flex flex-wrap gap-2">
             <Link href="/scan" className={btn("violet", "md")}><IconScan size={18} />Сфотографировать улицу</Link>
-            <button type="button" className={btn("secondary", "md")} onClick={() => earn("Подтверждённая посадка медоноса (демо)", 50)}>+50 за посадку (демо)</button>
           </div>
 
           <h2 className="mt-8 font-sans text-base font-bold">История</h2>
@@ -101,7 +101,12 @@ export function Cabinet() {
                 </m.li>
               ))}
             </ol>
-            <p className="mt-3 flex items-baseline gap-2 text-xs text-muted"><span className="inline-block size-2 shrink-0 rounded-full bg-pollen" aria-hidden />Соседи в рейтинге смоделированы для демо, ваш счёт хранится только в этом браузере.</p>
+            <p className="mt-3 flex items-baseline gap-2 text-xs text-muted"><span className="inline-block size-2 shrink-0 rounded-full bg-pollen" aria-hidden />
+              {lb === null ? "Загружаю рейтинг…"
+                : !lb.live ? "База жителей не подключена: в рейтинге пока только вы."
+                : lb.rows.length ? "Настоящие жители, вошедшие в аккаунт. Без входа ваш счёт хранится только в этом браузере."
+                : "Пока никто не прислал фото — станьте первым. Без входа ваш счёт хранится только в этом браузере."}
+            </p>
           </section>
         </div>
       </div>

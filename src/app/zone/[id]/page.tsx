@@ -54,7 +54,7 @@ export default async function ZonePage({ params }: PageProps<"/zone/[id]">) {
         <ButtonLink href={`/map?zone=${r.index}`} variant="pollen" size="lg"><IconMap size={20} />Открыть на карте</ButtonLink>
         <ShareButtons index={r.index} title={`Зона ${r.index}: ${r.short}`} />
       </div>
-      <Simulated className="mt-8">Точка рассчитана по карте OpenStreetMap; виды деревьев вокруг в прототипе смоделированы.</Simulated>
+      <Simulated className="mt-8">Точка рассчитана по карте OpenStreetMap; корм учитывается только у деревьев с подтверждённым видом.</Simulated>
     </article>
   );
 }
