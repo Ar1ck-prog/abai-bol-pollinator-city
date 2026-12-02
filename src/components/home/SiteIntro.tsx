@@ -39,8 +39,11 @@ export function SiteIntro() {
     if (withSound) soundOn();
     scrollTo(0, 0);
     setPhase("leaving");
-    delete document.documentElement.dataset.introOpen;
-    setTimeout(() => setPhase("gone"), 1100);
+    // сначала гаснет фраза, потом фон; первый слайд начинает появляться только после ухода интро
+    const root = document.documentElement;
+    delete root.dataset.introOpen;
+    root.dataset.introLeaving = "1";
+    setTimeout(() => { setPhase("gone"); delete root.dataset.introLeaving; }, 1100);
   }, [soundOn]);
 
   useEffect(() => {
@@ -66,12 +69,15 @@ export function SiteIntro() {
       {phase !== "gone" && (
         <div role="dialog" aria-modal="true" aria-labelledby="intro-phrase"
           className={`site-intro fixed inset-0 z-[60] overflow-hidden bg-[#0b130f] text-white ${phase === "leaving" ? "site-intro-out" : ""}`}>
-          <video className="intro-video absolute inset-0 h-full w-full object-cover" src="/video/bee-macro.mp4" poster="/video/posters/bee-macro.jpg"
-            autoPlay muted loop playsInline preload="auto" aria-hidden />
+          <video className="intro-video absolute inset-0 h-full w-full object-cover" poster="/video/web/posters/bee-macro.jpg"
+            autoPlay muted loop playsInline preload="auto" aria-hidden>
+            <source src="/video/web/bee-macro-m.mp4" media="(max-width: 767px)" type="video/mp4" />
+            <source src="/video/web/bee-macro.mp4" type="video/mp4" />
+          </video>
           {/* виньетка: текст читается на любом кадре */}
           <div aria-hidden className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_45%,rgba(11,19,15,.25)_0%,rgba(11,19,15,.7)_70%,rgba(11,19,15,.92)_100%)]" />
 
-          <div className="relative flex h-full flex-col items-center justify-center px-5 text-center">
+          <div className="intro-content relative flex h-full flex-col items-center justify-center px-5 text-center">
             <p className="intro-fade font-mono text-[12px] uppercase tracking-[0.22em] text-honey" style={{ animationDelay: "0.3s" }}>
               Pollinator City · Алматы
             </p>
@@ -103,7 +109,7 @@ export function SiteIntro() {
 
       {phase === "gone" && (
         <button type="button" onClick={sound ? soundOff : soundOn} aria-pressed={sound} aria-label={sound ? "Выключить гул пчёл" : "Включить гул пчёл"}
-          className="no-print fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-4 z-40 grid size-12 place-items-center rounded-full border border-white/20 bg-black/55 text-honey backdrop-blur-md transition-colors hover:border-honey lg:bottom-6 lg:left-6">
+          className="ctl-glass no-print fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-4 z-40 grid size-12 place-items-center rounded-full !text-honey lg:bottom-6 lg:left-6">
           <SoundIcon on={sound} />
         </button>
       )}

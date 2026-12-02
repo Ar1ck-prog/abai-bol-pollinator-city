@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { IconClose, IconHome, IconLeaf, IconMap, IconMenu, IconMoon, IconScan, IconSun, IconUser, Logo } from "../icons";
 
-import { NAV } from "./nav-items";
+import { HEADER_NAV, NAV } from "./nav-items";
 
 const TABS = [
   { href: "/", label: "Главная", Icon: IconHome },
@@ -52,7 +52,7 @@ export function Header() {
           <Logo /> Pollinator City
         </Link>
         <nav aria-label="Разделы" className="hidden items-center gap-1 lg:flex">
-          {NAV.map((n) => (
+          {HEADER_NAV.map((n) => (
             <Link key={n.href} href={n.href} aria-current={isActive(path, n.href) ? "page" : undefined}
               className="rounded-md px-3 py-2 text-sm font-medium text-muted hover:text-ink aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:decoration-pollen aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8">
               {n.label}
@@ -60,7 +60,14 @@ export function Header() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
+          <Link href="/me" aria-label="Кабинет" aria-current={isActive(path, "/me") ? "page" : undefined}
+            className="hidden size-11 place-items-center rounded-md border border-line bg-surface text-ink hover:border-ink aria-[current=page]:border-pollen lg:grid">
+            <IconUser />
+          </Link>
           <ThemeToggle />
+          <Link href="/scan" className="hidden min-h-11 items-center gap-2 rounded-full bg-pollen px-5 text-sm font-semibold text-[#1a1205] shadow-[0_6px_24px_-8px_rgba(242,182,50,.7)] transition-transform hover:-translate-y-px hover:brightness-110 lg:inline-flex">
+            <IconScan size={18} />Проверить фото
+          </Link>
           <button type="button" className="grid size-11 place-items-center rounded-md border border-line bg-surface lg:hidden"
             aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? "Закрыть меню" : "Открыть меню"} onClick={() => setOpen((o) => !o)}>
             {open ? <IconClose /> : <IconMenu />}

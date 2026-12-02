@@ -46,3 +46,6 @@ __pycache__
 
 # копия воркера MapLibre (scripts/copy-vendor.mjs)
 /public/vendor
+
+# исходники видео с Pexels (на сайте — сжатые копии в public/video/web)
+/media-src

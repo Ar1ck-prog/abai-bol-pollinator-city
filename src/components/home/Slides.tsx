@@ -1,19 +1,25 @@
 "use client";
 
 // Главная — слайды на весь экран, как презентация: на экране всегда ровно один слайд.
-// Позади всех слайдов одно фоновое видео по кругу, при смене слайда оно не прерывается.
+// У каждой главы свой фон: живое видео по кругу или фото с медленным приближением.
+// Фоны плавно сменяют друг друга; видео грузится, только когда до его слайда один шаг,
+// на телефоне берётся лёгкая копия (…-m.mp4).
 // Листать: колесо, стрелки/PgUp/PgDn/пробел, свайп, навигация справа, ссылки #id.
 import { Children, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-export type SlideMeta = { id: string; label: string };
+/** Фон слайда: видео из public/video/web/<имя>.mp4 или фото (путь от корня сайта). */
+export type SlideBg = { video: string } | { img: string };
+export type SlideMeta = { id: string; label: string; bg: SlideBg };
 
 const LOCK_MS = 800;
 
-export function Slides({ items, video, children }: { items: SlideMeta[]; video: string; children: ReactNode }) {
+export function Slides({ items, children }: { items: SlideMeta[]; children: ReactNode }) {
   const stage = useRef<HTMLDivElement>(null);
-  const bg = useRef<HTMLVideoElement>(null);
   const [active, setActive] = useState(0);
   const activeRef = useRef(0);
+  // какие фоны уже можно грузить: текущий и соседние, а раз загруженное не выгружаем
+  const [near, setNear] = useState<number[]>([]);
+  const [small, setSmall] = useState(false);
   const slides = Children.toArray(children);
   const total = slides.length;
 
@@ -28,6 +34,15 @@ export function Slides({ items, video, children }: { items: SlideMeta[]; video: 
     history.replaceState(null, "", n === 0 ? location.pathname + location.search : `#${id}`);
   }, [items, total]);
 
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- размер экрана известен только в браузере
+    setSmall(matchMedia("(max-width: 767px)").matches);
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- подгружаем фоны соседних слайдов
+    setNear((was) => [...new Set([...was, active - 1, active, active + 1])].filter((k) => k >= 0 && k < total));
+  }, [active, total]);
+
   // открыли по ссылке с #id — сразу нужный слайд; #id внутри страницы тоже листает
   useEffect(() => {
     const fromHash = () => {
@@ -39,15 +54,21 @@ export function Slides({ items, video, children }: { items: SlideMeta[]; video: 
     return () => { clearTimeout(t); removeEventListener("hashchange", fromHash); };
   }, [items, go]);
 
-  // фоновое видео: при «меньше движения» стоит на первом кадре; скрытая вкладка — пауза
+  // играет только видео активного слайда; «меньше движения» — стоп-кадр; скрытая вкладка — пауза
   useEffect(() => {
-    const v = bg.current!;
+    const el = stage.current!;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const sync = () => { if (reduced || document.hidden) v.pause(); else v.play().catch(() => {}); };
+    const sync = () => {
+      el.querySelectorAll<HTMLVideoElement>("video[data-bg]").forEach((v) => {
+        const on = Number(v.dataset.bg) === activeRef.current;
+        if (on && !reduced && !document.hidden) v.play().catch(() => {});
+        else v.pause();
+      });
+    };
     sync();
     document.addEventListener("visibilitychange", sync);
     return () => document.removeEventListener("visibilitychange", sync);
-  }, []);
+  }, [active, near]);
 
   useEffect(() => {
     const el = stage.current!;
@@ -92,8 +113,8 @@ export function Slides({ items, video, children }: { items: SlideMeta[]; video: 
     const onKey = (e: KeyboardEvent) => {
       if (document.documentElement.dataset.introOpen || e.altKey || e.ctrlKey || e.metaKey) return;
       const t = e.target as HTMLElement;
-      if (t.closest("input, textarea, select, [contenteditable]")) return;
-      const space = e.key === " " && !t.closest("button, a");
+      if (t.closest("input, textarea, select, [contenteditable], details")) return;
+      const space = e.key === " " && !t.closest("button, a, summary");
       let dir = 0;
       if (e.key === "ArrowDown" || e.key === "PageDown" || (space && !e.shiftKey)) dir = 1;
       else if (e.key === "ArrowUp" || e.key === "PageUp" || (space && e.shiftKey)) dir = -1;
@@ -122,12 +143,24 @@ export function Slides({ items, video, children }: { items: SlideMeta[]; video: 
 
   return (
     <div ref={stage} className="slides fixed inset-x-0 bottom-[calc(57px+env(safe-area-inset-bottom))] top-[calc(65px+env(safe-area-inset-top))] z-10 overflow-hidden bg-[#0b130f] text-white lg:bottom-0">
-      {/* одно видео на все слайды, по кругу */}
-      <video ref={bg} className="absolute inset-0 h-full w-full object-cover" src={`/video/${video}.mp4`} poster={`/video/posters/${video}.jpg`}
-        muted loop playsInline autoPlay preload="auto" aria-hidden />
-      {/* атмосфера: затемнение под текст, снизу вверх к фону, виньетка по краям и лёгкое зерно */}
-      <div aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgba(11,19,15,.86)_0%,rgba(11,19,15,.55)_45%,rgba(11,19,15,.12)_85%)] max-lg:bg-[linear-gradient(180deg,rgba(11,19,15,.5)_0%,rgba(11,19,15,.8)_55%,rgba(11,19,15,.92)_100%)]" />
-      <div aria-hidden className="absolute inset-0 bg-[linear-gradient(0deg,#0b130f_0%,rgba(11,19,15,0)_32%)]" />
+      {/* фоны глав: активный проявляется поверх, остальные прозрачны */}
+      {items.map((it, k) => {
+        const on = k === active;
+        const cls = `slide-bg absolute inset-0 h-full w-full object-cover ${on ? "is-on" : ""}`;
+        if ("img" in it.bg) {
+          // eslint-disable-next-line @next/next/no-img-element -- фон на весь экран, размеры не нужны
+          return <img key={it.id} src={it.bg.img} alt="" aria-hidden className={`${cls} slide-bg-photo`} loading={k === 0 ? "eager" : "lazy"} decoding="async" />;
+        }
+        const name = it.bg.video;
+        return (
+          <video key={it.id} data-bg={k} className={cls} poster={`/video/web/posters/${name}.jpg`}
+            src={near.includes(k) ? `/video/web/${name}${small ? "-m" : ""}.mp4` : undefined}
+            muted loop playsInline preload={on ? "auto" : "metadata"} aria-hidden />
+        );
+      })}
+      {/* атмосфера: затемнение слева под текст и снизу, виньетка по краям и лёгкое зерно */}
+      <div aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgba(11,19,15,.88)_0%,rgba(11,19,15,.6)_42%,rgba(11,19,15,.15)_80%)] max-lg:bg-[linear-gradient(180deg,rgba(11,19,15,.55)_0%,rgba(11,19,15,.82)_50%,rgba(11,19,15,.94)_100%)]" />
+      <div aria-hidden className="absolute inset-0 bg-[linear-gradient(0deg,rgba(11,19,15,.96)_0%,rgba(11,19,15,.55)_28%,rgba(11,19,15,0)_55%)]" />
       <div aria-hidden className="slides-vignette absolute inset-0" />
       <div aria-hidden className="slides-grain absolute inset-0" />
       {/* прогресс по слайдам */}
@@ -137,9 +170,10 @@ export function Slides({ items, video, children }: { items: SlideMeta[]; video: 
 
       {slides.map((child, k) => {
         const on = k === active;
+        // уходящий слайд гаснет быстро, новый появляется чуть позже: тексты не просвечивают друг через друга
         return (
           <div key={items[k]?.id ?? k} data-slide-wrap data-on={on ? "" : undefined} inert={!on} aria-hidden={!on}
-            className={`absolute inset-0 overflow-y-auto overscroll-contain transition-[opacity,transform] duration-700 ease-[cubic-bezier(.2,.7,.2,1)] motion-reduce:transition-none ${on ? "is-on opacity-100" : k < active ? "pointer-events-none -translate-y-8 opacity-0" : "pointer-events-none translate-y-8 opacity-0"}`}>
+            className={`absolute inset-0 overflow-y-auto overscroll-contain transition-[opacity,transform] ease-[cubic-bezier(.2,.7,.2,1)] motion-reduce:transition-none ${on ? "is-on opacity-100 delay-200 duration-700" : `pointer-events-none opacity-0 duration-300 ${k < active ? "-translate-y-8" : "translate-y-8"}`}`}>
             {child}
           </div>
         );
@@ -165,15 +199,15 @@ export function Slides({ items, video, children }: { items: SlideMeta[]; video: 
         </ol>
       </nav>
 
-      {/* назад / дальше: счётчик внизу справа */}
-      <div className="no-print absolute bottom-4 right-4 z-20 flex items-center gap-1 sm:bottom-6 sm:right-6">
-        <span className="mr-2 font-mono text-[12px] text-white/60 tabular"><span className="text-honey">{pad(active + 1)}</span> / {pad(total)}</span>
+      {/* назад / дальше: счётчик внизу справа, всё в круглом стекле с янтарной каймой */}
+      <div className="no-print absolute bottom-4 right-4 z-20 flex items-center gap-2 sm:bottom-6 sm:right-6">
+        <span className="ctl-glass mr-1 inline-flex h-11 items-center rounded-full px-4 font-mono text-[13px] text-white/75 tabular"><span className="text-honey">{pad(active + 1)}</span>&nbsp;/ {pad(total)}</span>
         <button type="button" onClick={() => go(active - 1)} disabled={active === 0} aria-label="Предыдущий слайд"
-          className="grid size-11 place-items-center rounded-full border border-white/25 bg-black/40 backdrop-blur-md transition-colors hover:border-honey disabled:opacity-30">
+          className="ctl-glass grid size-11 place-items-center rounded-full disabled:opacity-30">
           <Chevron up />
         </button>
         <button type="button" onClick={() => go(active + 1)} disabled={active === total - 1} aria-label="Следующий слайд"
-          className="grid size-11 place-items-center rounded-full border border-white/25 bg-black/40 backdrop-blur-md transition-colors hover:border-honey disabled:opacity-30">
+          className="ctl-glass grid size-11 place-items-center rounded-full disabled:opacity-30">
           <Chevron />
         </button>
       </div>
@@ -181,11 +215,11 @@ export function Slides({ items, video, children }: { items: SlideMeta[]; video: 
   );
 }
 
-/** Один слайд: подпись «01 / 09 · Название» и контент слева. Фон общий — у Slides. */
+/** Один слайд: подпись «01 / 09 · Название» и контент. Фон — у Slides. */
 export function Slide({ id, n, total, label, children }: { id: string; n: number; total: number; label: string; children: ReactNode }) {
   return (
     <section id={id} data-slide aria-label={label} className="slide flex min-h-full items-center">
-      <div className="slide-inner wrap-page w-full pb-20 pt-8 sm:py-14 sm:pr-28">
+      <div className="slide-inner wrap-page w-full pb-24 pt-8 sm:py-14 sm:pr-28">
         <p className="font-mono text-[12px] uppercase tracking-[0.2em] text-honey">
           <span className="tabular">{String(n).padStart(2, "0")}</span>
           <span className="text-white/45"> / {String(total).padStart(2, "0")}</span> · {label}

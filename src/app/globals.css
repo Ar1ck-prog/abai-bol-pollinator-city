@@ -359,7 +359,13 @@ body:has(#map-root) .site-footer { display: none; }
 .intro-word > span { display: inline-block; animation: intro-word 1s cubic-bezier(.16,.84,.24,1) both; }
 .intro-fade { animation: intro-fade .9s cubic-bezier(.16,.84,.24,1) both; }
 .intro-video { animation: intro-zoom 24s ease-in-out infinite alternate; }
-.site-intro-out { animation: intro-out 1s cubic-bezier(.6,0,.4,1) forwards; pointer-events: none; }
+/* уход интро: сначала гаснет фраза (0.25 с), потом фон; слайд под ним ждёт и появляется после */
+.site-intro-out { animation: intro-out .8s cubic-bezier(.6,0,.4,1) .25s forwards; pointer-events: none; }
+.intro-content { transition: opacity .25s ease, transform .25s ease; }
+.site-intro-out .intro-content { opacity: 0; transform: translateY(-14px); }
+:root[data-intro-open] .is-on .slide-inner > *, :root[data-intro-leaving] .is-on .slide-inner > *,
+:root[data-intro-open] .is-on .stagger > *, :root[data-intro-leaving] .is-on .stagger > *,
+:root[data-intro-open] .is-on .cal-bar, :root[data-intro-leaving] .is-on .cal-bar { animation-play-state: paused; }
 :root[data-intro-open] { overflow: hidden; }
 :root[data-intro-seen] .site-intro { display: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -412,6 +418,32 @@ a.glass:hover, .glass-hover:hover { border-color: rgba(242,182,50,.7); box-shado
 .is-on .stagger > * { animation: slide-rise .8s cubic-bezier(.16,.84,.24,1) both; animation-delay: calc(.35s + var(--i, 0) * .07s); }
 .cal-bar { transform-origin: bottom; }
 .is-on .cal-bar { animation: bar-grow .9s cubic-bezier(.16,.84,.24,1) both; animation-delay: calc(.3s + var(--m, 0) * .06s); }
+/* фоны глав: плавная смена, фото медленно приближаются */
+.slide-bg { opacity: 0; transition: opacity 1.1s ease; }
+.slide-bg.is-on { opacity: 1; }
+@keyframes ken-burns { from { transform: scale(1.03); } to { transform: scale(1.16) translate3d(-1.5%, -1%, 0); } }
+.slide-bg-photo.is-on { animation: ken-burns 24s ease-out both; }
+/* ведущий абзац: ярче и плотнее, с тенью — читается на светлом небе и цветах */
+.lead { font-size: clamp(1.1rem, 1.5vw, 1.3rem); line-height: 1.55; font-weight: 500; color: rgba(255,255,255,.94); text-shadow: 0 1px 2px rgba(0,0,0,.5), 0 2px 18px rgba(0,0,0,.55); }
+/* огромная цифра эффекта */
+.big-num { font-size: clamp(7rem, min(26vw, 30vh), 17rem); text-shadow: 0 10px 60px rgba(242,182,50,.35); }
+/* маршрут: пчела летит от парка к улице, задерживаясь у клумб */
+@keyframes route-fly { 0% { left: calc(6% - 9px); } 22%,30% { left: calc(28% - 9px); } 44%,52% { left: calc(50% - 9px); } 66%,74% { left: calc(72% - 9px); } 96%,100% { left: calc(94% - 9px); } }
+.route-bee { left: calc(6% - 9px); }
+.is-on .route-bee { animation: route-fly 7s cubic-bezier(.45,0,.55,1) .8s infinite; }
+.more > summary { list-style: none; }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::after { content: "+"; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 999px; border: 1px solid rgba(242,182,50,.6); font-weight: 400; }
+.more[open] > summary::after { content: "−"; }
+/* кнопки управления поверх видео: круглое стекло с тонкой янтарной каймой */
+.ctl-glass { color: #fff; background: linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,.02)), rgba(11,19,15,.55);
+  border: 1px solid rgba(242,182,50,.55); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 8px 24px -10px rgba(0,0,0,.6); transition: border-color .2s, box-shadow .2s, transform .2s; }
+button.ctl-glass:not(:disabled):hover { border-color: #f2b632; box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 0 0 3px rgba(242,182,50,.18), 0 8px 24px -10px rgba(0,0,0,.6); transform: translateY(-1px); }
+@media (prefers-reduced-motion: reduce) {
+  .slide-bg-photo.is-on, .is-on .route-bee { animation: none; }
+  .slide-bg { transition: none; }
+}
 /* шапка на главной — стекло поверх видео */
 body:has(.slides) header { background: rgba(11,19,15,.6); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-color: rgba(255,255,255,.08); }
 @media (prefers-reduced-motion: reduce) {
