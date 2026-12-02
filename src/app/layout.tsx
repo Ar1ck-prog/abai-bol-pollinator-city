@@ -13,13 +13,13 @@ const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["lati
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "Pollinator City · карта корма для пчёл в Алматы", template: "%s · Pollinator City" },
+  title: { default: "Hungry Bee · карта корма для пчёл в Алматы", template: "%s · Hungry Bee" },
   description:
     "AI-карта центра Алматы: где пчёлам нечего есть по месяцам, что и где посадить, чтобы корм был с марта по октябрь. Abai Bol Hackathon 2026, кейс 3.",
-  applicationName: "Pollinator City",
+  applicationName: "Hungry Bee",
   openGraph: {
-    type: "website", locale: "ru_RU", siteName: "Pollinator City",
-    title: "Pollinator City · город зелёный, но голодный для пчёл",
+    type: "website", locale: "ru_RU", siteName: "Hungry Bee",
+    title: "Hungry Bee · город зелёный, но голодный для пчёл",
     description: "Карта кормовых разрывов для опылителей в центре Алматы и план посадок от ИИ.",
   },
   twitter: { card: "summary_large_image" },

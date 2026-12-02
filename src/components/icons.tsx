@@ -9,8 +9,7 @@ const base = ({ size = 20, ...p }: P) => ({
 
 export const Logo = ({ size = 28, ...p }: P) => (
   <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden {...p}>
-    <path d="M14 2l10.4 6v12L14 26 3.6 20V8z" fill="var(--pollen)" />
-    <circle cx="14" cy="14" r="4.5" fill="var(--ink)" />
+    <ellipse cx="8.6" cy="8.2" rx="4.6" ry="2.7" transform="rotate(-32 8.6 8.2)" fill="var(--pollen)" fillOpacity=".28" stroke="var(--pollen)" strokeWidth="1.1" /><ellipse cx="19.4" cy="8.2" rx="4.6" ry="2.7" transform="rotate(32 19.4 8.2)" fill="var(--pollen)" fillOpacity=".28" stroke="var(--pollen)" strokeWidth="1.1" /><circle cx="14" cy="6.4" r="2.5" fill="var(--pollen)" /><path d="M14 10.2l6.2 3.6v7.2L14 24.6l-6.2-3.6v-7.2z" fill="none" stroke="var(--pollen)" strokeWidth="2" strokeLinejoin="round" /><path d="M9.4 16.4h9.2M9.4 19.6h9.2" stroke="var(--pollen)" strokeWidth="1.6" strokeLinecap="round" />
   </svg>
 );
 export const IconMap = (p: P) => (<svg {...base(p)}><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z" /><path d="M9 4v14M15 6v14" /></svg>);

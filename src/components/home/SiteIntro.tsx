@@ -5,8 +5,9 @@
 // в углу. Интро показывается один раз за сессию.
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Hum } from "@/components/intro/hum";
+import { Logo } from "@/components/icons";
 
-const TITLE = "Pollinator City";
+const TITLE = "Hungry Bee";
 const PHRASE = ["В", "Алматы", "пчёлам", "не", "хватает", "цветов."];
 const KEY = "pc-intro";
 const LEVEL = 0.8;
@@ -121,13 +122,10 @@ export function SiteIntro() {
           )}
 
           <div className="intro-content relative flex h-full flex-col items-center justify-center px-5 text-center" inert={!landed}>
-            <svg className="intro-hex text-honey" width="44" height="44" viewBox="0 0 24 24" aria-hidden style={{ animationDelay: "0.1s" }}>
-              <path d="M12 2.5 20.2 7.25v9.5L12 21.5 3.8 16.75v-9.5z" fill="currentColor" fillOpacity=".18" stroke="currentColor" strokeWidth="1.4" />
-              <path d="M12 8.2 15.3 10.1v3.8L12 15.8 8.7 13.9v-3.8z" fill="currentColor" />
-            </svg>
+            <Logo size={56} className="intro-hex text-honey" style={{ animationDelay: "0.1s", "--pollen": "currentColor" } as React.CSSProperties} />
             <h1 id="intro-phrase" aria-label={`${TITLE}. ${PHRASE.join(" ")}`} className="mt-5 whitespace-nowrap text-[2.5rem] font-semibold leading-none tracking-[-0.01em] sm:text-[5.5rem] lg:text-[7.5rem]">
               {TITLE.split("").map((ch, i) => (
-                <span key={i} aria-hidden className={`intro-letter ${i >= 11 ? "italic text-honey" : ""}`} style={{ animationDelay: `${0.25 + i * 0.05}s` }}>{ch === " " ? " " : ch}</span>
+                <span key={i} aria-hidden className={`intro-letter ${i >= 7 ? "italic text-honey" : ""}`} style={{ animationDelay: `${0.25 + i * 0.05}s` }}>{ch === " " ? " " : ch}</span>
               ))}
             </h1>
             <span aria-hidden className="intro-rule mt-6 block h-px w-40 bg-gradient-to-r from-transparent via-[#f2b632] to-transparent sm:w-64" style={{ animationDelay: "1s" }} />

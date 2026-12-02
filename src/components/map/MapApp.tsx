@@ -203,7 +203,7 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
   const share = async (i: number) => {
     const url = `${window.location.origin}/zone/${i}`;
     try {
-      if (navigator.share) { await navigator.share({ title: `Pollinator City: зона ${i}`, url }); return; }
+      if (navigator.share) { await navigator.share({ title: `Hungry Bee: зона ${i}`, url }); return; }
       await navigator.clipboard.writeText(url);
       say("Ссылка на зону скопирована");
     } catch { say(url, 5000); }
@@ -280,7 +280,7 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
 
       {/* верхняя панель */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start gap-2 p-3 pt-[max(12px,env(safe-area-inset-top))] lg:right-[404px]">
-        <Link href="/" className="pointer-events-auto grid size-11 shrink-0 place-items-center rounded-md border border-line bg-surface shadow-float" aria-label="На главную Pollinator City"><Logo size={24} /></Link>
+        <Link href="/" className="pointer-events-auto grid size-11 shrink-0 place-items-center rounded-md border border-line bg-surface shadow-float" aria-label="На главную Hungry Bee"><Logo size={24} /></Link>
         <div className="pointer-events-auto min-w-0 flex-1 sm:max-w-sm"><Search meta={meta} recs={recs} streets={data?.streets ?? null} onPick={onSearch} /></div>
         <div className="pointer-events-auto relative">
           <button type="button" onClick={() => setLayersOpen((o) => !o)} aria-expanded={layersOpen} aria-controls="layers-pop" aria-label="Слои карты"

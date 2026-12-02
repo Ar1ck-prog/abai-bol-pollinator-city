@@ -48,8 +48,8 @@ export function Header() {
   return (
     <header className="no-print sticky top-0 z-40 border-b border-line bg-bg pt-[env(safe-area-inset-top)]">
       <div className="wrap-page flex h-16 items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2.5 font-display text-[0.95rem] font-bold" aria-label="Pollinator City, на главную">
-          <Logo /> Pollinator City
+        <Link href="/" className="flex items-center gap-2.5 font-display text-[0.95rem] font-bold" aria-label="Hungry Bee, на главную">
+          <Logo /> Hungry Bee
         </Link>
         <nav aria-label="Разделы" className="hidden items-center gap-1 lg:flex">
           {HEADER_NAV.map((n) => (

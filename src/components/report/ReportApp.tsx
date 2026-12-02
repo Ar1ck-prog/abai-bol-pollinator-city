@@ -69,7 +69,7 @@ export function ReportApp({ initial, zones }: { initial: ReportDoc; zones: Zone[
       <article aria-labelledby="doc-h" className={`report-doc rounded-xl border border-line bg-surface p-6 sm:p-10 ${busy ? "opacity-60" : ""}`}>
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-5">
           <div>
-            <p className="font-mono text-xs text-muted">Pollinator City · для акимата Алмалинского и Медеуского районов</p>
+            <p className="font-mono text-xs text-muted">Hungry Bee · для акимата Алмалинского и Медеуского районов</p>
             <h2 id="doc-h" className="mt-2 text-2xl font-bold sm:text-3xl">{doc.title}</h2>
             <p className="mt-1 text-sm text-muted">{date}</p>
           </div>

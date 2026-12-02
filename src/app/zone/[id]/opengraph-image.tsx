@@ -3,7 +3,7 @@ import { getSummary } from "@/lib/data.server";
 import { OG, OgFrame, OgMonths, ogFonts } from "@/lib/og";
 import { PLANT_BY_ID, monthsText, plural } from "@/lib/species";
 
-export const alt = "Зона посадки медоносов на карте Pollinator City";
+export const alt = "Зона посадки медоносов на карте Hungry Bee";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -15,7 +15,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const { id } = await params;
   const r = getSummary().recs.find((x) => x.index === Number(id));
   const fonts = await ogFonts();
-  if (!r) return new ImageResponse(<OgFrame footer="Pollinator City"><div style={{ display: "flex", fontSize: 48 }}>Зона не найдена</div></OgFrame>, { ...size, fonts });
+  if (!r) return new ImageResponse(<OgFrame footer="Hungry Bee"><div style={{ display: "flex", fontSize: 48 }}>Зона не найдена</div></OgFrame>, { ...size, fonts });
   return new ImageResponse(
     (
       <OgFrame footer={`Зона ${r.index} из ${getSummary().recs.length} · центр Алматы`}>

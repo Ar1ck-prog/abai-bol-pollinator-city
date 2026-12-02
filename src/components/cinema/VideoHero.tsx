@@ -22,7 +22,7 @@ export function VideoHero() {
     ));
 
   return (
-    <section ref={root} data-scene="hero" aria-label="Pollinator City" className="relative h-[150svh]">
+    <section ref={root} data-scene="hero" aria-label="Hungry Bee" className="relative h-[150svh]">
       <div className="stage overflow-hidden">
         <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
         <div ref={copy} className="relative flex h-full flex-col justify-end pb-14 will-change-transform sm:pb-20">

@@ -3,7 +3,7 @@ import { getSummary } from "@/lib/data.server";
 import { OG, OgFrame, OgMonths, ogFonts } from "@/lib/og";
 import { SEASON } from "@/lib/species";
 
-export const alt = "Pollinator City: город зелёный, но голодный для пчёл. Карта корма для опылителей в центре Алматы";
+export const alt = "Hungry Bee: город зелёный, но голодный для пчёл. Карта корма для опылителей в центре Алматы";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
