@@ -166,7 +166,8 @@ export function DistrictView({ district, base, month, recs, onRec, coverage, gro
       </p>
       <Legend />
       <div>
-        <h2 className="mb-2 font-sans text-sm font-bold">Где сажать в первую очередь</h2>
+        <h2 className="font-sans text-sm font-bold">Решения: где и что сажать</h2>
+        <p className="mb-2 mt-0.5 text-xs text-muted">Нажмите на точку — откроется разбор: почему здесь, что сделать, ароматный маршрут и результат. Пчёлы на карте летают по этому маршруту.</p>
         <ol className="space-y-1">
           {recs.map((r) => (
             <li key={r.index}>
@@ -177,6 +178,7 @@ export function DistrictView({ district, base, month, recs, onRec, coverage, gro
                 <span className="text-sm leading-snug">
                   {r.plants.map((p) => p.name).join(", ")}
                   <span className="block text-xs text-muted">{r.short} · закрывает {monthsText(r.closed)}{r.hungry ? " · голодная зона" : ""}</span>
+                  <span className="mt-0.5 block text-xs font-semibold text-violet">Разбор и решение →</span>
                 </span>
               </button>
             </li>

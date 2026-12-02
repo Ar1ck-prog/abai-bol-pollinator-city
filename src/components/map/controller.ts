@@ -415,6 +415,63 @@ export class MapController {
       el.addEventListener("click", (e) => { e.stopPropagation(); this.opts.onSelect({ kind: "rec", id: r.index }); });
       return new maplibregl.Marker({ element: el }).setLngLat(toLL(this.boot.meta, r.x, r.y)).addTo(this.map);
     });
+    this.renderBees();
+  }
+
+  // ---------- пчёлы: летают по ароматному маршруту между точками посадки ----------
+  private bees: { mk: maplibregl.Marker; a: [number, number]; b: [number, number]; t0: number; dur: number }[] = [];
+  private beeRaf = 0;
+
+  private renderBees() {
+    cancelAnimationFrame(this.beeRaf);
+    this.bees.forEach((b) => b.mk.remove());
+    this.bees = [];
+    if (this.opts.passive || this.recs.length < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // маршрут: от точки №1 каждый раз к ближайшей ещё не пройденной
+    const left = this.recs.slice(1), route = [this.recs[0]];
+    while (left.length) {
+      const cur = route[route.length - 1];
+      let k = 0;
+      left.forEach((r, i) => { if (Math.hypot(r.x - cur.x, r.y - cur.y) < Math.hypot(left[k].x - cur.x, left[k].y - cur.y)) k = i; });
+      route.push(left.splice(k, 1)[0]);
+    }
+    const now = performance.now();
+    for (let i = 0; i + 1 < route.length; i++) {
+      const a = route[i], b = route[i + 1];
+      const el = document.createElement("div");
+      el.className = "map-bee";
+      el.setAttribute("aria-hidden", "true");
+      el.innerHTML = BEE_SVG;
+      const d = Math.hypot(b.x - a.x, b.y - a.y);
+      this.bees.push({
+        mk: new maplibregl.Marker({ element: el }).setLngLat(toLL(this.boot.meta, a.x, a.y)).addTo(this.map),
+        a: [a.x, a.y], b: [b.x, b.y], t0: now - i * 1700, dur: Math.max(5000, d * 14),
+      });
+    }
+    const tick = (t: number) => {
+      if (this.destroyed) return;
+      const show = this.layers.has("recs");
+      for (const bee of this.bees) {
+        const el = bee.mk.getElement();
+        el.hidden = !show;
+        if (!show) continue;
+        // туда и обратно, с паузой у цветов на концах
+        const p = ((t - bee.t0) % (bee.dur * 2)) / bee.dur;
+        const leg = p < 1 ? p : 2 - p;
+        const e = Math.min(1, Math.max(0, (leg - 0.08) / 0.84));
+        const s = e * e * (3 - 2 * e);
+        const [ax, ay] = bee.a, [bx, by] = bee.b;
+        const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
+        // пчела не летит по линейке: петляет поперёк пути
+        const wob = Math.sin(s * Math.PI * 5 + bee.t0) * Math.min(35, len * 0.06) * Math.sin(s * Math.PI);
+        const x = ax + dx * s - (dy / len) * wob, y = ay + dy * s + (dx / len) * wob;
+        bee.mk.setLngLat(toLL(this.boot.meta, x, y));
+        const ang = (Math.atan2(dy, dx) * 180) / Math.PI + (p < 1 ? 0 : 180);
+        (el.firstElementChild as HTMLElement | null)?.style.setProperty("transform", `rotate(${ang}deg)`);
+      }
+      this.beeRaf = requestAnimationFrame(tick);
+    };
+    this.beeRaf = requestAnimationFrame(tick);
   }
 
   setPlantings(list: Planting[]) {
@@ -542,9 +599,19 @@ export class MapController {
     this.deck?.destroy();
     this.recMarkers.forEach((m) => m.remove());
     this.plantMarkers.forEach((m) => m.remove());
+    cancelAnimationFrame(this.beeRaf);
+    this.bees.forEach((b) => b.mk.remove());
     this.map.remove();
   }
 }
+
+/** Пчела сверху (смотрит вправо, поворот задаёт контроллер): полосатое брюшко, крылья взмахивают в CSS. */
+const BEE_SVG = `<svg width="22" height="22" viewBox="-11 -11 22 22"><g>
+<ellipse class="bee-wing" cx="-1" cy="-5" rx="4.5" ry="3" fill="rgba(235,245,255,.75)" stroke="rgba(255,255,255,.9)" stroke-width=".6"/>
+<ellipse class="bee-wing bee-wing-2" cx="-1" cy="5" rx="4.5" ry="3" fill="rgba(235,245,255,.75)" stroke="rgba(255,255,255,.9)" stroke-width=".6"/>
+<ellipse cx="-1.5" cy="0" rx="6" ry="3.6" fill="#f2b632" stroke="#2a1a05" stroke-width=".8"/>
+<path d="M-4 -3.3v6.6M-1.4 -3.6v7.2M1.2 -3.3v6.6" stroke="#2a1a05" stroke-width="1.3"/>
+<circle cx="5.6" cy="0" r="2.4" fill="#2a1a05"/></g></svg>`;
 
 /** Росток: стебель, листья, крона, цветы. Анимация только transform/opacity (CSS). */
 function growSVG(tree: boolean, months: number) {
