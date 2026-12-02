@@ -124,11 +124,11 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
   useEffect(() => {
     if (!boxRef.current) return;
     let ctrl: MapController | null = null, dead = false;
-    // Карту запускаем после шрифтов и первого простоя: панель и шкала успевают отрисоваться,
-    // а тяжёлая инициализация MapLibre не задерживает первый экран.
-    const fonts = Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 1500))]);
-    const idle = () => new Promise<void>((r) => (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 50)))(() => r(), { timeout: 700 }));
-    fonts.then(idle).then(() => import("./controller")).then(({ MapController }) => {
+    // Код карты начинаем качать сразу, параллельно со шрифтами; ждём шрифты не дольше 300 мс,
+    // чтобы панель успела отрисоваться, но карта не простаивала.
+    const code = import("./controller");
+    const fonts = Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 300))]);
+    Promise.all([code, fonts]).then(([mod]) => mod).then(({ MapController }) => {
       if (dead || !boxRef.current) return;
       ctrl = new MapController(boxRef.current, boot, {
         month: initMonth.current,

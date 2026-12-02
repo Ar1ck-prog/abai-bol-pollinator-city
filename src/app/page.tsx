@@ -2,6 +2,7 @@ import Link from "next/link";
 import type React from "react";
 import { CountUp } from "@/components/home/CountUp";
 import { SiteIntro } from "@/components/home/SiteIntro";
+import { MapWarmup } from "@/components/map/MapWarmup";
 import { Slide, Slides, type SlideMeta } from "@/components/home/Slides";
 import { IconArrow, IconCoin, IconDoc, IconMap, IconScan } from "@/components/icons";
 import { getDistrict, getSummary } from "@/lib/data.server";
@@ -49,6 +50,7 @@ export default function Home() {
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: INTRO_SEEN }} />
+      <MapWarmup />
       <SiteIntro />
 
       <Slides items={SLIDES}>
