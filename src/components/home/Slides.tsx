@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 // Главная — слайды на весь экран, как презентация: на экране всегда ровно один слайд.
 // Позади всех слайдов одно фоновое видео по кругу, при смене слайда оно не прерывается.
@@ -121,17 +121,25 @@ export function Slides({ items, video, children }: { items: SlideMeta[]; video: 
   const pad = (k: number) => String(k).padStart(2, "0");
 
   return (
-    <div ref={stage} className="slides fixed inset-x-0 bottom-[calc(57px+env(safe-area-inset-bottom))] top-[calc(65px+env(safe-area-inset-top))] z-10 overflow-hidden bg-[#0d0b07] text-white lg:bottom-0">
+    <div ref={stage} className="slides fixed inset-x-0 bottom-[calc(57px+env(safe-area-inset-bottom))] top-[calc(65px+env(safe-area-inset-top))] z-10 overflow-hidden bg-[#0b130f] text-white lg:bottom-0">
       {/* одно видео на все слайды, по кругу */}
       <video ref={bg} className="absolute inset-0 h-full w-full object-cover" src={`/video/${video}.mp4`} poster={`/video/posters/${video}.jpg`}
         muted loop playsInline autoPlay preload="auto" aria-hidden />
-      <div aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgba(13,11,7,.88)_0%,rgba(13,11,7,.6)_45%,rgba(13,11,7,.2)_85%)] max-lg:bg-[linear-gradient(180deg,rgba(13,11,7,.55)_0%,rgba(13,11,7,.82)_55%,rgba(13,11,7,.9)_100%)]" />
+      {/* атмосфера: затемнение под текст, снизу вверх к фону, виньетка по краям и лёгкое зерно */}
+      <div aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgba(11,19,15,.86)_0%,rgba(11,19,15,.55)_45%,rgba(11,19,15,.12)_85%)] max-lg:bg-[linear-gradient(180deg,rgba(11,19,15,.5)_0%,rgba(11,19,15,.8)_55%,rgba(11,19,15,.92)_100%)]" />
+      <div aria-hidden className="absolute inset-0 bg-[linear-gradient(0deg,#0b130f_0%,rgba(11,19,15,0)_32%)]" />
+      <div aria-hidden className="slides-vignette absolute inset-0" />
+      <div aria-hidden className="slides-grain absolute inset-0" />
+      {/* прогресс по слайдам */}
+      <div aria-hidden className="absolute inset-x-0 top-0 z-20 h-[2px] bg-white/10">
+        <div className="h-full origin-left bg-honey transition-transform duration-700 ease-[cubic-bezier(.2,.7,.2,1)]" style={{ transform: `scaleX(${(active + 1) / total})` }} />
+      </div>
 
       {slides.map((child, k) => {
         const on = k === active;
         return (
-          <div key={items[k]?.id ?? k} data-slide-wrap inert={!on} aria-hidden={!on}
-            className={`absolute inset-0 overflow-y-auto overscroll-contain transition-[opacity,transform] duration-700 ease-[cubic-bezier(.2,.7,.2,1)] motion-reduce:transition-none ${on ? "opacity-100" : k < active ? "pointer-events-none -translate-y-8 opacity-0" : "pointer-events-none translate-y-8 opacity-0"}`}>
+          <div key={items[k]?.id ?? k} data-slide-wrap data-on={on ? "" : undefined} inert={!on} aria-hidden={!on}
+            className={`absolute inset-0 overflow-y-auto overscroll-contain transition-[opacity,transform] duration-700 ease-[cubic-bezier(.2,.7,.2,1)] motion-reduce:transition-none ${on ? "is-on opacity-100" : k < active ? "pointer-events-none -translate-y-8 opacity-0" : "pointer-events-none translate-y-8 opacity-0"}`}>
             {child}
           </div>
         );
@@ -177,7 +185,7 @@ export function Slides({ items, video, children }: { items: SlideMeta[]; video: 
 export function Slide({ id, n, total, label, children }: { id: string; n: number; total: number; label: string; children: ReactNode }) {
   return (
     <section id={id} data-slide aria-label={label} className="slide flex min-h-full items-center">
-      <div className="wrap-page w-full pb-20 pt-8 sm:py-14 sm:pr-28">
+      <div className="slide-inner wrap-page w-full pb-20 pt-8 sm:py-14 sm:pr-28">
         <p className="font-mono text-[12px] uppercase tracking-[0.2em] text-honey">
           <span className="tabular">{String(n).padStart(2, "0")}</span>
           <span className="text-white/45"> / {String(total).padStart(2, "0")}</span> · {label}

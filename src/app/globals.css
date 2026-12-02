@@ -35,13 +35,13 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #0f1512;
-    --surface: #161e1a;
-    --sunken: #1c2621;
+    --bg: #0b130f;
+    --surface: #122019;
+    --sunken: #0f1a14;
     --ink: #e6ece7;
     --muted: #9eaaa2;
-    --line: #2a3630;
-    --pollen: #f0be3e;
+    --line: #22352b;
+    --pollen: #f2b632;
     --pollen-ink: #f3d07a;
     --pollen-soft: #3a3015;
     --on-pollen: #1e1500;
@@ -66,13 +66,13 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0f1512;
-  --surface: #161e1a;
-  --sunken: #1c2621;
+  --bg: #0b130f;
+  --surface: #122019;
+  --sunken: #0f1a14;
   --ink: #e6ece7;
   --muted: #9eaaa2;
-  --line: #2a3630;
-  --pollen: #f0be3e;
+  --line: #22352b;
+  --pollen: #f2b632;
   --pollen-ink: #f3d07a;
   --pollen-soft: #3a3015;
   --on-pollen: #1e1500;
@@ -96,7 +96,7 @@
 }
 
 @theme inline {
-  --color-honey: #e9b949; /* главная: один медовый цвет */
+  --color-honey: #f2b632; /* главная: один медовый цвет */
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-sunken: var(--sunken);
@@ -374,10 +374,47 @@ body:has(.slides) .site-footer { display: none; }
 .slide-title { font-size: clamp(2.1rem, min(6.6vw, 8.4vh), 5.75rem); }
 .slide-title-sm { font-size: clamp(1.9rem, min(5.4vw, 6.6vh), 4.5rem); }
 .slide h2, .slide h1 { font-weight: 600; letter-spacing: -0.01em; line-height: 1.04; }
-.slide em { font-style: italic; color: #e9b949; }
+.slide em { font-style: italic; color: #f2b632; }
 .slide .tabular { font-variant-numeric: tabular-nums; }
-.btn-honey { display: inline-flex; min-height: 3.25rem; align-items: center; gap: .6rem; border-radius: 999px; background: #e9b949; color: #1a1205; padding: 0 1.6rem; font-weight: 600; font-size: 1rem; transition: transform .2s, background .2s; }
-.btn-honey:hover { background: #f2c862; transform: translateY(-1px); }
+.btn-honey { display: inline-flex; min-height: 3.25rem; align-items: center; gap: .6rem; border-radius: 999px; background: #f2b632; color: #1a1205; padding: 0 1.6rem; font-weight: 600; font-size: 1rem; transition: transform .2s, background .2s; }
+.btn-honey:hover { background: #f7c75a; transform: translateY(-1px); }
 .btn-line { display: inline-flex; min-height: 3.25rem; align-items: center; gap: .6rem; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); color: #fff; padding: 0 1.5rem; font-weight: 600; font-size: 1rem; transition: border-color .2s, background .2s; }
-.btn-line:hover { border-color: #e9b949; background: rgba(233,185,73,.08); }
-.hatch-honey { background: repeating-linear-gradient(135deg, rgba(233,185,73,.9) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 1px rgba(233,185,73,.9); }
+.btn-line:hover { border-color: #f2b632; background: rgba(242,182,50,.08); }
+.hatch-honey { background: repeating-linear-gradient(135deg, rgba(242,182,50,.9) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 1px rgba(242,182,50,.9); }
+
+/* ── Главная: атмосфера, стекло, появление ── */
+.slides-vignette { background: radial-gradient(120% 95% at 50% 45%, transparent 55%, rgba(5,10,7,.55) 100%); pointer-events: none; }
+.slides-grain { pointer-events: none; opacity: .07; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+/* стеклянные карточки: полупрозрачный фон, тонкая светлая граница, янтарная подсветка при наведении */
+.glass { position: relative; border-radius: 22px; background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.02)), rgba(11,19,15,.58); border: 1px solid rgba(255,255,255,.12);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+  transition: border-color .25s, box-shadow .25s, transform .25s; }
+a.glass:hover, .glass-hover:hover { border-color: rgba(242,182,50,.7); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 0 0 1px rgba(242,182,50,.25), 0 12px 40px -12px rgba(242,182,50,.45); transform: translateY(-2px); }
+/* соты: фирменный мотив, маска для фото растений */
+.hex { clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0% 50%); border-radius: 0; }
+/* шаги: номер рисует CSS, в тексте страницы он не дублируется */
+.steps { counter-reset: step; }
+.steps > li { counter-increment: step; }
+.step-n::before { content: counter(step); }
+.step-k::before { content: "шаг " counter(step); }
+/* подписи месяцев на графике — тоже из CSS, читаемый список месяцев лежит рядом для скринридеров */
+.cal-l::before { content: attr(data-l); }
+/* появление содержимого активного слайда: строками, снизу вверх на 24 px */
+@keyframes slide-rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes bar-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.is-on .slide-inner > * { animation: slide-rise .9s cubic-bezier(.16,.84,.24,1) both; }
+.is-on .slide-inner > :nth-child(2) { animation-delay: .08s; }
+.is-on .slide-inner > :nth-child(3) { animation-delay: .18s; }
+.is-on .slide-inner > :nth-child(4) { animation-delay: .28s; }
+.is-on .slide-inner > :nth-child(5) { animation-delay: .38s; }
+.is-on .slide-inner > :nth-child(n+6) { animation-delay: .46s; }
+.is-on .stagger > * { animation: slide-rise .8s cubic-bezier(.16,.84,.24,1) both; animation-delay: calc(.35s + var(--i, 0) * .07s); }
+.cal-bar { transform-origin: bottom; }
+.is-on .cal-bar { animation: bar-grow .9s cubic-bezier(.16,.84,.24,1) both; animation-delay: calc(.3s + var(--m, 0) * .06s); }
+/* шапка на главной — стекло поверх видео */
+body:has(.slides) header { background: rgba(11,19,15,.6); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-color: rgba(255,255,255,.08); }
+@media (prefers-reduced-motion: reduce) {
+  .is-on .slide-inner > *, .is-on .stagger > *, .is-on .cal-bar { animation: none; }
+  .glass { transition: none; }
+}

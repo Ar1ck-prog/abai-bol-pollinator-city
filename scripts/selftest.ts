@@ -4,7 +4,9 @@ import { cellToLatLng } from "h3-js";
 import { almatyMonth, sniffImage } from "../src/lib/ingest";
 import { PLANTS, monthsText } from "../src/lib/plants";
 import { checkDuplicate, pointsFor, RULES } from "../src/lib/points";
+import { dedupe } from "../src/lib/observations";
 import { recommend } from "../src/lib/recommend";
+import { normalizeScan } from "../src/lib/scan";
 import { clean } from "../src/lib/vision";
 import { cellIds, computeZones, statsFor, FULL_FOOD } from "../src/lib/zones";
 
@@ -108,6 +110,28 @@ test("ответ ИИ: чистка неизвестных и неуверенн
   assert.deepEqual(r.plants.map((p) => p.plantId), ["lipa"]);
   assert.equal(r.plants[0].kind, "tree", "тип берётся из базы");
   assert.deepEqual(clean({ isPlantPhoto: false, plants: [{ plantId: "lipa", kind: "tree", blooming: true, confidence: 1 }] }).plants, []);
+});
+
+test("скан: ответ модели приводится к честным значениям", () => {
+  const r = normalizeScan({
+    objects: [
+      { label: "куст", species: "other", kind: "shrub", state: "ok", blooming: "false", pollinator_value: 2.5, bloom_months: [4.5, 7, 7.2], box: [0, 0, 10, 10] },
+      { label: "что-то", species: "other", kind: "rock", state: "", blooming: true, pollinator_value: 3, box: [0, 0, 5, 5] },
+    ],
+    empty_months: [9, 9, 3.5, 11, 5],
+  });
+  assert.equal(r.objects.length, 1, "неизвестный тип отброшен, а не стал деревом");
+  assert.equal(r.objects[0].blooming, false, "строка false — не true");
+  assert.ok(Number.isInteger(r.objects[0].value) && r.objects[0].value <= 1, "ценность незнакомого вида целая и осторожная");
+  assert.deepEqual(r.objects[0].bloom, [7]);
+  assert.deepEqual(r.emptyMonths, [5, 9]);
+});
+
+test("наблюдения: одно дерево с десяти фото — одно дерево", () => {
+  const rows = Array.from({ length: 10 }, (_, i) => ({ photo_id: "p" + i, plant_id: "lipa", lat: 43.258, lng: 76.95 }));
+  assert.equal(dedupe(rows).length, 1);
+  const two = [{ photo_id: "a", plant_id: "lipa", lat: 43.258, lng: 76.95 }, { photo_id: "a", plant_id: "lipa", lat: 43.258, lng: 76.95 }];
+  assert.equal(dedupe([...two, ...rows]).length, 2, "две липы на одном фото остаются двумя");
 });
 
 console.log(`\n${n} проверок пройдено`);

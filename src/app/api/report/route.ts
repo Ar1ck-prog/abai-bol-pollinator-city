@@ -26,8 +26,11 @@ export async function POST(req: Request) {
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   if (rateLimited(ip, 5)) return Response.json({ error: "Слишком много отчётов подряд. Подождите минуту." }, { status: 429 });
 
-  const body = (await req.json().catch(() => ({}))) as { zones?: unknown };
-  const want = Array.isArray(body.zones) ? body.zones.map(Number).filter(Number.isFinite) : null;
+  // тело может быть null, массивом или строкой — это ошибка запроса, а не падение сервера
+  const raw: unknown = await req.json().catch(() => ({}));
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return Response.json({ error: "Некорректный запрос." }, { status: 400 });
+  const body = raw as { zones?: unknown };
+  const want = Array.isArray(body.zones) ? body.zones.map(Number).filter(Number.isInteger) : null;
   const { facts, zones } = reportData(want);
   if (!zones.length) return Response.json({ error: "Выберите хотя бы одну зону." }, { status: 400 });
   const base = templateReport(facts, zones);

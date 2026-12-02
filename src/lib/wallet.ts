@@ -16,11 +16,27 @@ const START: Wallet = { points: 120, history: [{ t: "Стартовый бону
 let cache: Wallet | null = null;
 const subs = new Set<() => void>();
 
+const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+const isStr = (v: unknown): v is string => typeof v === "string";
+
+/** Данные из localStorage могли повредиться или быть изменены руками: принимаем только корректные. */
+function parse(raw: string): Wallet {
+  const w = JSON.parse(raw) as Partial<Record<keyof Wallet, unknown>> | null;
+  if (!w || typeof w !== "object" || !isCount(w.points) || !isCount(w.photos)) return START;
+  const history = Array.isArray(w.history)
+    ? w.history.filter((h): h is Wallet["history"][number] => !!h && isStr(h.t) && Number.isSafeInteger(h.v) && Number.isFinite(h.at)).slice(-50)
+    : [];
+  const codes = Array.isArray(w.codes)
+    ? w.codes.filter((c): c is Wallet["codes"][number] => !!c && isStr(c.item) && isStr(c.code) && Number.isFinite(c.at))
+    : [];
+  return { points: w.points, photos: w.photos, history: history.length ? history : START.history, codes };
+}
+
 function read(): Wallet {
   if (cache) return cache;
   try {
     const raw = localStorage.getItem(KEY);
-    cache = raw ? { ...START, ...(JSON.parse(raw) as Wallet) } : START;
+    cache = raw ? parse(raw) : START;
   } catch { cache = START; }
   return cache;
 }
@@ -39,13 +55,14 @@ export function useWallet(): Wallet {
 }
 
 export function earn(t: string, v: number, photo = false) {
+  if (!Number.isSafeInteger(v) || v <= 0) return;
   const w = read();
   write({ ...w, points: w.points + v, photos: w.photos + (photo ? 1 : 0), history: [...w.history, { t, v, at: Date.now() }].slice(-50) });
 }
 
 export function spend(item: string, cost: number): string | null {
   const w = read();
-  if (w.points < cost) return null;
+  if (!Number.isSafeInteger(cost) || cost <= 0 || w.points < cost) return null;
   const code = "PC-" + Math.random().toString(36).slice(2, 7).toUpperCase();
   write({ ...w, points: w.points - cost, history: [...w.history, { t: `${item} · код ${code}`, v: -cost, at: Date.now() }].slice(-50), codes: [...w.codes, { item, code, at: Date.now() }] });
   return code;

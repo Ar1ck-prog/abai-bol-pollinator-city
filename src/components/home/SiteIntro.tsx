@@ -65,11 +65,11 @@ export function SiteIntro() {
     <>
       {phase !== "gone" && (
         <div role="dialog" aria-modal="true" aria-labelledby="intro-phrase"
-          className={`site-intro fixed inset-0 z-[60] overflow-hidden bg-[#0d0b07] text-white ${phase === "leaving" ? "site-intro-out" : ""}`}>
+          className={`site-intro fixed inset-0 z-[60] overflow-hidden bg-[#0b130f] text-white ${phase === "leaving" ? "site-intro-out" : ""}`}>
           <video className="intro-video absolute inset-0 h-full w-full object-cover" src="/video/bee-macro.mp4" poster="/video/posters/bee-macro.jpg"
             autoPlay muted loop playsInline preload="auto" aria-hidden />
           {/* виньетка: текст читается на любом кадре */}
-          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_45%,rgba(13,11,7,.25)_0%,rgba(13,11,7,.7)_70%,rgba(13,11,7,.92)_100%)]" />
+          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_45%,rgba(11,19,15,.25)_0%,rgba(11,19,15,.7)_70%,rgba(11,19,15,.92)_100%)]" />
 
           <div className="relative flex h-full flex-col items-center justify-center px-5 text-center">
             <p className="intro-fade font-mono text-[12px] uppercase tracking-[0.22em] text-honey" style={{ animationDelay: "0.3s" }}>
@@ -86,7 +86,7 @@ export function SiteIntro() {
             </h1>
             <div className="intro-fade mt-10 flex flex-wrap items-center justify-center gap-3" style={{ animationDelay: "1.9s" }}>
               <button ref={enterRef} type="button" onClick={() => enter(true)}
-                className="btn-honey min-h-14 px-8 text-[17px] shadow-[0_10px_40px_-10px_rgba(233,185,73,.7)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                className="btn-honey min-h-14 px-8 text-[17px] shadow-[0_10px_40px_-10px_rgba(242,182,50,.7)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
                 <SoundIcon on /> Войти
               </button>
               <button type="button" onClick={() => enter(false)}

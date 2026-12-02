@@ -88,6 +88,68 @@ begin
 end $$;
 revoke all on function public.award_points(uuid, uuid, integer, text) from public, anon, authenticated;
 
+-- Сохранить фото, распознавания и баллы ОДНОЙ транзакцией.
+-- Блокировка на пользователя: параллельные загрузки одного жителя идут по очереди,
+-- поэтому дневной лимит и «то же место» нельзя обойти одновременными запросами.
+-- Если что-то упало, не сохраняется ничего (ни фото без распознаваний, ни баллы без фото).
+create or replace function public.ingest_photo(
+  p_user uuid, p_url text, p_path text, p_lat double precision, p_lng double precision, p_h3 text,
+  p_taken_at timestamptz, p_source text, p_sha256 text, p_external_id text, p_detections jsonb,
+  p_points integer, p_reason text, p_cell_bonus integer, p_cap integer, p_daily_limit integer, p_same_place_m double precision
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_photo uuid; v_new_cell boolean; v_dup text; v_points integer := 0; v_total integer; v_reason text := p_reason;
+begin
+  if p_user is not null then
+    perform pg_advisory_xact_lock(hashtextextended(p_user::text, 0));
+  end if;
+
+  -- тот же файл уже есть: ничего не пишем, баллов нет
+  select id into v_photo from photos where sha256 = p_sha256;
+  if found then
+    select points into v_total from profiles where id = p_user;
+    return jsonb_build_object('photo_id', v_photo, 'points', 0, 'total', coalesce(v_total, 0), 'duplicate', 'same_file');
+  end if;
+
+  v_new_cell := p_h3 is null or not exists (select 1 from photos where h3 = p_h3);
+
+  if p_user is not null and p_source = 'citizen' then
+    if (select count(*) from photos where user_id = p_user and points > 0 and created_at >= now() - interval '24 hours') >= p_daily_limit then
+      v_dup := 'daily_limit';
+    elsif exists (
+      select 1 from photos
+      where user_id = p_user and points > 0 and created_at >= now() - interval '24 hours'
+        and 2 * 6371000 * asin(sqrt(power(sin(radians(lat - p_lat) / 2), 2)
+          + cos(radians(p_lat)) * cos(radians(lat)) * power(sin(radians(lng - p_lng) / 2), 2))) < p_same_place_m
+    ) then
+      v_dup := 'same_place';
+    end if;
+  end if;
+
+  insert into photos(user_id, url, storage_path, lat, lng, h3, taken_at, source, sha256, external_id)
+  values (p_user, p_url, p_path, p_lat, p_lng, p_h3, p_taken_at, p_source, p_sha256, p_external_id)
+  returning id into v_photo;
+
+  insert into detections(photo_id, plant_id, species, species_latin, kind, blooming, bloom_months, pollinator_value, confidence, lat, lng, h3)
+  select v_photo, d->>'plant_id', d->>'species', d->>'species_latin', d->>'kind',
+         coalesce((d->>'blooming')::boolean, false),
+         coalesce(array(select jsonb_array_elements_text(coalesce(d->'bloom_months', '[]'::jsonb))::smallint), '{}'),
+         coalesce((d->>'pollinator_value')::smallint, 0), coalesce((d->>'confidence')::real, 0), p_lat, p_lng, p_h3
+  from jsonb_array_elements(coalesce(p_detections, '[]'::jsonb)) as d;
+
+  if p_user is not null and p_source = 'citizen' and v_dup is null then
+    if v_new_cell then v_reason := concat_ws(', ', nullif(v_reason, ''), 'первое фото в этой зоне'); end if;
+    v_points := least(p_cap, p_points + case when v_new_cell then p_cell_bonus else 0 end);
+    update photos set points = v_points where id = v_photo;
+    v_total := award_points(p_user, v_photo, v_points, v_reason);
+  else
+    select points into v_total from profiles where id = p_user;
+  end if;
+
+  return jsonb_build_object('photo_id', v_photo, 'points', v_points, 'total', coalesce(v_total, 0), 'duplicate', v_dup);
+end $$;
+revoke all on function public.ingest_photo(uuid, text, text, double precision, double precision, text, timestamptz, text, text, text, jsonb, integer, text, integer, integer, integer, double precision) from public, anon, authenticated;
+
 -- Профиль создаётся сам при регистрации
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$

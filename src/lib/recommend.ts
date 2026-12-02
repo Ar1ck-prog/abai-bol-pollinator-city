@@ -36,7 +36,8 @@ export function recommend(s: CellStats, month = 7): Recommendation {
     if (!best) break;
 
     for (const m of best.bloomMonths) food[m - 1] += best.pollinatorValue * PLANTING_UNITS;
-    bestMonths.forEach((m) => covered.add(m));
+    // месяц «закрыт», только если корма в нём теперь действительно хватает, а не просто что-то зацвело
+    bestMonths.forEach((m) => { if (food[m - 1] >= HUNGRY) covered.add(m); });
     kinds.set(best.kind, (kinds.get(best.kind) ?? 0) + 1);
     const extras = [best.native ? "местный вид" : "", best.water === "low" ? "мало полива" : ""].filter(Boolean).join(", ");
     chosen.push({

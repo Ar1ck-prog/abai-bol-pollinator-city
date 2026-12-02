@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { MonthStrip } from "../MonthStrip";
 import { IconCamera, IconCoin, IconPin, IconScan, IconSpark } from "../icons";
 import { btn } from "../ui";
-import { DEMO_PHOTO, DEMO_RESULT, scorePoints, type AnalyzeResponse, type ScanObject } from "@/lib/scan";
+import { RULES_TEXT } from "@/lib/points";
+import { DEMO_PHOTO, DEMO_RESULT, NO_POINTS, type AnalyzeResponse, type ScanObject } from "@/lib/scan";
 import { PLANT_BY_ID, VALUE_LABEL, monthsText, photoOf } from "@/lib/species";
 import { earn, flyCoin, useWallet } from "@/lib/wallet";
 
@@ -15,16 +16,26 @@ type Phase = "empty" | "ready" | "scanning" | "done" | "error";
 
 /** Сжимаем фото в браузере до 1280 px: отправка быстрее, ИИ видит то же самое. */
 async function shrink(file: File): Promise<Blob> {
+  let bmp: ImageBitmap | null = null;
   try {
-    const bmp = await createImageBitmap(file);
+    bmp = await createImageBitmap(file);
     const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
     if (k === 1 && file.size < 900_000 && file.type === "image/jpeg") return file;
     const c = document.createElement("canvas");
     c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
     return await new Promise((res) => c.toBlob((b) => res(b ?? file), "image/jpeg", 0.82));
-  } catch { return file; }
+  } catch { return file; } finally { bmp?.close(); } // на телефоне битмапы большие: освобождаем сразу
 }
+
+/** Имя файла по его настоящему типу: не выдаём PNG за JPEG. */
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+
+const DUP_TEXT: Record<string, string> = {
+  same_file: "это фото уже есть в базе",
+  same_place: "с этого места уже было фото за сутки",
+  daily_limit: "дневной лимит фото с баллами исчерпан",
+};
 
 function Boxes({ objects }: { objects: ScanObject[] }) {
   return (
@@ -56,6 +67,8 @@ export function ScanApp({ aiReady }: { aiReady: boolean }) {
   const [res, setRes] = useState<AnalyzeResponse | null>(null);
   const [err, setErr] = useState("");
   const [over, setOver] = useState(false);
+  // согласие на публикацию: без него фото только анализируется и не попадает в базу и на карту
+  const [publish, setPublish] = useState(false);
   const balRef = useRef<HTMLElement>(null);
   const analyzeRef = useRef<HTMLButtonElement>(null);
   const demoRef = useRef<HTMLButtonElement>(null);
@@ -86,6 +99,8 @@ export function ScanApp({ aiReady }: { aiReady: boolean }) {
   const finish = async (r: AnalyzeResponse, label: string, from: Element | null) => {
     setRes(r);
     setPhase("done");
+    // баллы только за настоящий скан: пример можно запускать сколько угодно, счёт не растёт
+    if (r.mode !== "ai" || r.points.total <= 0) return;
     await new Promise((x) => setTimeout(x, 400 + r.result.objects.length * 200));
     await flyCoin(from, balRef.current, r.points.total);
     earn(label, r.points.total, true);
@@ -94,14 +109,15 @@ export function ScanApp({ aiReady }: { aiReady: boolean }) {
   const analyze = async () => {
     if (!file) return;
     setPhase("scanning"); setErr("");
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 60_000);
     try {
+      const blob = await shrink(file);
       const fd = new FormData();
-      fd.append("file", new File([await shrink(file)], "photo.jpg", { type: "image/jpeg" }));
+      fd.append("file", new File([blob], `photo.${EXT[blob.type] ?? "jpg"}`, { type: blob.type || file.type }));
       if (geo.lat != null && geo.lng != null) { fd.append("lat", String(geo.lat)); fd.append("lng", String(geo.lng)); }
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 60_000);
+      if (publish) fd.append("publish", "1");
       const r = await fetch("/api/analyze", { method: "POST", body: fd, signal: ctrl.signal });
-      clearTimeout(t);
       const j = (await r.json()) as AnalyzeResponse & { error?: string };
       if (!r.ok || j.error) throw new Error(j.error || "Не удалось проанализировать фото.");
       if (j.mode === "demo") { setDemo(true); setPreview(null); }
@@ -109,6 +125,8 @@ export function ScanApp({ aiReady }: { aiReady: boolean }) {
     } catch (e) {
       setErr(e instanceof Error && e.name !== "AbortError" ? e.message : "ИИ не ответил за минуту. Попробуйте ещё раз.");
       setPhase("error");
+    } finally {
+      clearTimeout(t);
     }
   };
 
@@ -116,7 +134,7 @@ export function ScanApp({ aiReady }: { aiReady: boolean }) {
     setFile(null); setPreview(null); setDemo(true); setRes(null); setErr("");
     setPhase("scanning");
     await new Promise((x) => setTimeout(x, matchMedia("(prefers-reduced-motion: reduce)").matches ? 200 : 2000));
-    await finish({ mode: "demo", reason: "example", result: DEMO_RESULT, points: scorePoints(DEMO_RESULT.objects, false) }, "Пример скана", demoRef.current);
+    await finish({ mode: "demo", reason: "example", result: DEMO_RESULT, points: NO_POINTS }, "Пример скана", demoRef.current);
   };
 
   const r = res?.result;
@@ -162,6 +180,14 @@ export function ScanApp({ aiReady }: { aiReady: boolean }) {
           </button>
           <button ref={demoRef} type="button" onClick={runDemo} disabled={scanning} className={btn("quiet", "md")}>Показать пример сканирования</button>
         </div>
+
+        <label className="mt-4 flex items-start gap-2.5 text-sm">
+          <input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--pollen)]" />
+          <span>
+            Добавить фото на карту наблюдений
+            <span className="block text-muted">Фото и найденные растения сохранятся в общей базе и уточнят карту. Не снимайте лица и номера машин крупно.</span>
+          </span>
+        </label>
 
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted" aria-live="polite">
           <span className="inline-flex items-center gap-1.5">
@@ -230,8 +256,15 @@ export function ScanApp({ aiReady }: { aiReady: boolean }) {
               </div>
             )}
             <p className="font-semibold text-violet">
-              +{res.points.total} баллов: 10 за фото{res.points.perObject ? ` + ${res.points.perObject} за деревья` : ""}{res.points.whiteSpot ? " × 2 за «белое пятно»" : ""}
+              {res.mode === "demo" ? "За пример баллы не начисляются."
+                : res.duplicate ? `Без баллов: ${DUP_TEXT[res.duplicate]}.`
+                : `+${res.points.total} баллов: ${res.points.reason}.`}
             </p>
+            {res.mode === "ai" && (
+              <p className="text-sm text-muted">
+                {res.saved ? "Фото добавлено на карту наблюдений." : publish ? "Фото не сохранено: нет координат в Алматы или база наблюдений сейчас недоступна." : "Фото не сохранялось: вы не отметили «Добавить на карту»."}
+              </p>
+            )}
           </div>
         )}
       </section>
@@ -243,7 +276,7 @@ export function ScanApp({ aiReady }: { aiReady: boolean }) {
           <span className="text-sm text-muted">баллов · демо-счёт</span>
         </p>
         <dl className="mt-4 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 text-sm">
-          {[["Фото улицы или двора", "+10"], ["Каждое распознанное дерево", "+5"], ["Фото в «белом пятне» карты", "×2"], ["Подтверждённая посадка медоноса", "+50"]].map(([k, v]) => (
+          {RULES_TEXT.map(([v, k]) => (
             <div key={k} className="contents"><dt>{k}</dt><dd className="m-0 text-right font-mono text-violet">{v}</dd></div>
           ))}
         </dl>
@@ -253,7 +286,7 @@ export function ScanApp({ aiReady }: { aiReady: boolean }) {
             {wallet.history.slice(-4).reverse().map((h, i) => (<li key={i} className="flex justify-between gap-3"><span className="truncate">{h.t}</span><span className="font-mono">{h.v > 0 ? "+" : ""}{h.v}</span></li>))}
           </ul>
         )}
-        <p className="mt-4 text-xs text-muted">Баллы хранятся в этом браузере: это демо. В рабочей версии счёт привяжем к аккаунту и защитим от дублей.</p>
+        <p className="mt-4 text-xs text-muted">Сколько баллов дать, решает сервер по этим правилам. Без входа в аккаунт счёт хранится в этом браузере (демо); у вошедших жителей баллы записываются в базу.</p>
       </aside>
     </div>
   );

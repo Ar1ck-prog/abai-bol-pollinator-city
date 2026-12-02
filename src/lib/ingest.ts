@@ -4,10 +4,10 @@ import { createHash } from "node:crypto";
 import { latLngToCell } from "h3-js";
 import { CITY, H3_RES, inBox } from "./area";
 import { getPlant } from "./plants";
-import { checkDuplicate, pointsFor, type Duplicate } from "./points";
+import { pointsFor, RULES } from "./points";
 import { BUCKET, HttpError, PHOTO_SELECT, requireAdmin, toPhoto, type PhotoRow } from "./supabase";
 import type { Source, UploadResult } from "./types";
-import { recognize } from "./vision";
+import { recognize, type VisionResult } from "./vision";
 
 export const MAX_BYTES = 8 * 1024 * 1024;
 
@@ -19,6 +19,8 @@ export interface IngestInput {
   source: Source;
   userId?: string;
   externalId?: string;
+  /** Уже готовое распознавание (из /api/analyze), чтобы не платить за второй вызов ИИ. */
+  vision?: VisionResult;
 }
 
 /** Тип файла по первым байтам, а не по тому, что прислал клиент. */
@@ -60,17 +62,11 @@ export async function ingestPhoto(inp: IngestInput): Promise<UploadResult> {
   const same = await existing();
   if (same) return { photo: toPhoto(same), pointsEarned: 0, totalPoints: await totalOf(), duplicate: "same_file" };
 
-  // 2. Накрутка: то же место за сутки или дневной лимит
-  let duplicate: Duplicate | null = null;
-  if (userId && source === "citizen") {
-    const since = new Date(Date.now() - 24 * 3600e3).toISOString();
-    const { data: recent, error } = await db.from("photos").select("lat,lng,created_at,points").eq("user_id", userId).gte("created_at", since);
-    if (error) throw error;
-    duplicate = checkDuplicate(lat, lng, (recent ?? []).map((r) => ({ lat: r.lat, lng: r.lng, points: r.points, createdAt: new Date(r.created_at) })));
-  }
+  // 2. Накрутку (то же место за сутки, дневной лимит) проверяет ingest_photo в БД под блокировкой:
+  // проверка и начисление в одной транзакции, параллельными запросами лимит не обойти.
 
-  // 3. ИИ
-  const vision = await recognize(bytes, type.mime, almatyMonth(takenAt));
+  // 3. ИИ (если /api/analyze уже распознал фото, второй раз модель не вызываем)
+  const vision = inp.vision ?? await recognize(bytes, type.mime, almatyMonth(takenAt));
   if (!vision.isPlantPhoto) throw new HttpError(422, "На фото не видно улицы с растениями");
 
   // 4. Хранилище
@@ -78,49 +74,38 @@ export async function ingestPhoto(inp: IngestInput): Promise<UploadResult> {
   const path = `${source}/${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${sha256}.${type.ext}`;
   const up = await db.storage.from(BUCKET).upload(path, bytes, { contentType: type.mime, upsert: false });
   if (up.error && !/exists/i.test(up.error.message)) throw up.error;
+  const uploadedNow = !up.error; // файл положили мы: если БД не сохранит запись, его надо убрать
   const url = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 
-  // 5. БД
+  // 5. БД: фото + распознавания + баллы одной транзакцией (supabase/schema.sql → ingest_photo)
   const h3 = latLngToCell(lat, lng, H3_RES);
-  const { count } = await db.from("photos").select("id", { count: "exact", head: true }).eq("h3", h3);
-  const isNewCell = (count ?? 0) === 0;
-
-  const ins = await db.from("photos").insert({
-    user_id: userId ?? null, url, storage_path: path, lat, lng, h3, taken_at: takenAt.toISOString(), source, sha256, external_id: inp.externalId ?? null,
-  }).select("id").single();
-  if (ins.error) {
-    if (ins.error.code === "23505") { // гонка: тот же файл пришёл параллельно
+  const detections = vision.plants.flatMap((p) => {
+    const pl = getPlant(p.plantId);
+    return pl ? [{
+      plant_id: pl.id, species: pl.name, species_latin: pl.latin, kind: pl.kind, blooming: p.blooming,
+      bloom_months: pl.bloomMonths, pollinator_value: pl.pollinatorValue, confidence: p.confidence,
+    }] : [];
+  });
+  const { points, reason } = pointsFor(vision.plants, false); // бонус за новую зону сервер БД добавит сам
+  const rpc = await db.rpc("ingest_photo", {
+    p_user: userId ?? null, p_url: url, p_path: path, p_lat: lat, p_lng: lng, p_h3: h3,
+    p_taken_at: takenAt.toISOString(), p_source: source, p_sha256: sha256, p_external_id: inp.externalId ?? null,
+    p_detections: detections, p_points: points, p_reason: reason,
+    p_cell_bonus: RULES.newCellBonus, p_cap: RULES.cap, p_daily_limit: RULES.dailyLimit, p_same_place_m: RULES.samePlaceM,
+  });
+  if (rpc.error) {
+    if (uploadedNow) await db.storage.from(BUCKET).remove([path]).catch(() => {});
+    if (rpc.error.code === "23505") { // гонка: тот же файл пришёл параллельно от другого жителя
       const again = await existing();
       if (again) return { photo: toPhoto(again), pointsEarned: 0, totalPoints: await totalOf(), duplicate: "same_file" };
     }
-    throw ins.error;
+    throw rpc.error;
   }
-  const photoId = ins.data.id as string;
+  const out = rpc.data as { photo_id: string; points: number; total: number; duplicate: string | null };
+  if (out.duplicate === "same_file" && uploadedNow) await db.storage.from(BUCKET).remove([path]).catch(() => {});
+  const dup = (out.duplicate ?? undefined) as UploadResult["duplicate"];
 
-  if (vision.plants.length) {
-    const rows = vision.plants.map((p) => {
-      const pl = getPlant(p.plantId)!;
-      return {
-        photo_id: photoId, plant_id: pl.id, species: pl.name, species_latin: pl.latin, kind: pl.kind, blooming: p.blooming,
-        bloom_months: pl.bloomMonths, pollinator_value: pl.pollinatorValue, confidence: p.confidence, lat, lng, h3,
-      };
-    });
-    const det = await db.from("detections").insert(rows);
-    if (det.error) throw det.error;
-  }
-
-  // 6. Баллы (только жителям и только один раз на фото — см. award_points)
-  let pointsEarned = 0, totalPoints = await totalOf();
-  if (userId && source === "citizen" && !duplicate) {
-    const { points, reason } = pointsFor(vision.plants, isNewCell);
-    const rpc = await db.rpc("award_points", { p_user: userId, p_photo: photoId, p_points: points, p_reason: reason });
-    if (rpc.error) throw rpc.error;
-    await db.from("photos").update({ points }).eq("id", photoId);
-    pointsEarned = points;
-    totalPoints = rpc.data as number;
-  }
-
-  const { data: row, error } = await db.from("photos").select(PHOTO_SELECT).eq("id", photoId).single<PhotoRow>();
+  const { data: row, error } = await db.from("photos").select(PHOTO_SELECT).eq("id", out.photo_id).single<PhotoRow>();
   if (error) throw error;
-  return { photo: toPhoto(row), pointsEarned, totalPoints, ...(duplicate ? { duplicate } : {}) };
+  return { photo: toPhoto(row), pointsEarned: out.points, totalPoints: out.total, ...(dup ? { duplicate: dup } : {}) };
 }

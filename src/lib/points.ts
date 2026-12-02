@@ -31,6 +31,14 @@ export function checkDuplicate(lat: number, lng: number, recent: RecentPhoto[], 
   return null;
 }
 
+/** Правила словами — один текст для сайта и для сервера. */
+export const RULES_TEXT: [string, string][] = [
+  [`+${RULES.base}`, "фото улицы или двора"],
+  [`+${RULES.perBloomingMelliferous}`, `за каждый цветущий медонос на фото (до ${RULES.maxBloomingBonus})`],
+  [`+${RULES.newCellBonus}`, "первое фото в этой зоне карты"],
+  [`до ${RULES.cap}`, `за одно фото, не больше ${RULES.dailyLimit} фото с баллами в сутки`],
+];
+
 /** Сколько баллов дать за фото с такими распознаваниями. */
 export function pointsFor(plants: RawDetection[], isNewCell: boolean): { points: number; reason: string } {
   if (!plants.length) return { points: RULES.emptyPhoto, reason: "растений не найдено" };

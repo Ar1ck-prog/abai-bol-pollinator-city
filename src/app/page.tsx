@@ -1,8 +1,11 @@
 import Link from "next/link";
+import type React from "react";
+import { CountUp } from "@/components/home/CountUp";
 import { SiteIntro } from "@/components/home/SiteIntro";
 import { Slide, Slides } from "@/components/home/Slides";
 import { IconArrow, IconCoin, IconDoc, IconMap, IconScan } from "@/components/icons";
 import { getDistrict, getSummary } from "@/lib/data.server";
+import { RULES_TEXT } from "@/lib/points";
 import { SHOP } from "@/lib/shop";
 import { monthsInText, monthsText, photoOf, PLANTS } from "@/lib/species";
 
@@ -12,6 +15,7 @@ const INTRO_SEEN = `try{if(sessionStorage.getItem("pc-intro")==="1")document.doc
 const BG_VIDEO = "bees-field";
 
 const LETTERS = ["Я", "Ф", "М", "А", "М", "И", "И", "А", "С", "О", "Н", "Д"];
+const MONTHS_FULL = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
 
 const SLIDES = [
   { id: "gorod", label: "Город" },
@@ -66,13 +70,13 @@ export default function Home() {
           <p className="mt-5 max-w-[48ch] text-lg leading-relaxed text-white/80">
             Тополя, карагачи и хвойные дают тень, но не дают нектара. Липы и акации отцветают к августу.
           </p>
-          <dl className="mt-8 grid max-w-[44rem] grid-cols-1 gap-y-5 border-t border-white/20 pt-6 sm:grid-cols-3">
-            <div className="flex flex-col-reverse gap-1"><dt className="text-sm text-white/65">деревьев на карте центра</dt>
-              <dd className="m-0 font-display text-5xl font-semibold tabular">{s.trees.toLocaleString("ru-RU")}</dd></div>
-            <div className="flex flex-col-reverse gap-1"><dt className="text-sm text-white/65">из них кормят пчёл</dt>
-              <dd className="m-0 font-display text-5xl font-semibold text-honey tabular">{s.usefulShare}%</dd></div>
-            <div className="flex flex-col-reverse gap-1"><dt className="text-sm text-white/65">месяцы без корма</dt>
-              <dd className="m-0 font-display text-5xl font-semibold italic">{monthsText(s.gapMonths)}</dd></div>
+          <dl className="stagger mt-8 grid max-w-[48rem] grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="glass flex flex-col-reverse gap-1 p-5" style={{ "--i": 0 } as React.CSSProperties}><dt className="text-sm text-white/65">деревьев на карте центра</dt>{" "}
+              <dd className="m-0 font-display text-5xl font-semibold tabular"><CountUp to={s.trees} /></dd></div>
+            <div className="glass flex flex-col-reverse gap-1 p-5" style={{ "--i": 1 } as React.CSSProperties}><dt className="text-sm text-white/65">из них кормят пчёл</dt>{" "}
+              <dd className="m-0 font-display text-5xl font-semibold text-honey tabular"><CountUp to={s.usefulShare} suffix=" %" /></dd></div>
+            <div className="glass flex flex-col-reverse gap-1 p-5" style={{ "--i": 2 } as React.CSSProperties}><dt className="text-sm text-white/65">месяцы без корма</dt>{" "}
+              <dd className="m-0 font-display text-4xl font-semibold italic text-honey">{monthsText(s.gapMonths)}</dd></div>
           </dl>
         </Slide>
 
@@ -82,23 +86,28 @@ export default function Home() {
           <p className="mt-4 max-w-[48ch] text-lg leading-relaxed text-white/80">
             Сколько полезных деревьев цветёт в каждом месяце. Заштрихованы месяцы, когда пчёлам нечего есть.
           </p>
-          <figure className="mt-8 max-w-[40rem]">
-            <div className="flex h-[min(13rem,24vh)] items-end gap-1.5 border-b border-white/30 sm:gap-2" role="img"
-              aria-label={`Цветение по месяцам. Без корма: ${monthsText(s.gapMonths)}.`}>
+          <figure className="glass mt-8 max-w-[40rem] p-5">
+            {/* график только для глаз; те же данные словами — в списке для скринридеров и поисковиков */}
+            <div aria-hidden className="flex h-[min(13rem,22vh)] items-end gap-1.5 border-b border-white/30 sm:gap-2">
               {LETTERS.map((_, i) => {
                 const m = i + 1, v = bloomAt(m), gap = gaps.includes(m);
                 return (
                   <div key={m} className="flex h-full flex-1 items-end">
-                    <span className={`block w-full rounded-t-sm ${gap ? "hatch-honey" : "bg-honey"}`}
-                      style={{ height: `${gap ? 22 : Math.max(2, (v / max) * 100)}%`, opacity: gap || v ? 1 : 0.25 }} />
+                    <span className={`cal-bar block w-full rounded-t-sm ${gap ? "hatch-honey" : "bg-honey"}`}
+                      style={{ height: `${gap ? 22 : Math.max(2, (v / max) * 100)}%`, opacity: gap || v ? 1 : 0.25, "--m": i } as React.CSSProperties} />
                   </div>
                 );
               })}
             </div>
-            <div className="mt-2 flex gap-1.5 font-mono text-[11px] text-white/65 sm:gap-2">
-              {LETTERS.map((l, i) => <span key={i} className={`flex-1 text-center ${gaps.includes(i + 1) ? "font-semibold text-honey" : ""}`}>{l}</span>)}
+            <div aria-hidden className="mt-2 flex gap-1.5 font-mono text-[11px] text-white/65 sm:gap-2">
+              {LETTERS.map((l, i) => <span key={i} data-l={l} className={`cal-l flex-1 text-center ${gaps.includes(i + 1) ? "font-semibold text-honey" : ""}`} />)}
             </div>
-            <figcaption className="mt-3 text-sm text-white/65">▨ голод: {monthsText(s.gapMonths)}</figcaption>
+            <ul className="sr-only">
+              {MONTHS_FULL.map((name, i) => (
+                <li key={name}>{name}: {gaps.includes(i + 1) ? "корма нет" : `цветут ${bloomAt(i + 1)} полезных деревьев`}</li>
+              ))}
+            </ul>
+            <figcaption className="mt-3 text-sm text-white/65"><span aria-hidden>▨ </span>Голод: {monthsText(s.gapMonths)}</figcaption>
           </figure>
         </Slide>
 
@@ -107,16 +116,16 @@ export default function Home() {
           <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div>
               <h2 className="slide-title-sm mt-5 max-w-[16ch]">Смотрим на город <em>глазами пчелы</em></h2>
-              <ol className="mt-7 grid gap-4">
+              <ol className="steps stagger mt-7 grid gap-4">
                 {[
                   ["Фото улиц", "панорамы, машина с камерой и снимки жителей"],
                   ["Снимки сверху", "спутник показывает, где зелень, а где асфальт"],
                   ["ИИ узнаёт деревья", "вид, когда цветёт, кормит ли пчёл"],
                   ["Карта голода", "по месяцам видно, где пчёлам нечего есть"],
                 ].map(([a, b], i) => (
-                  <li key={a} className="flex gap-5">
-                    <span className="font-display text-3xl italic text-honey tabular">{i + 1}</span>
-                    <span><b className="block text-lg font-semibold">{a}</b><span className="text-white/70">{b}</span></span>
+                  <li key={a} className="flex gap-5" style={{ "--i": i } as React.CSSProperties}>
+                    <span aria-hidden className="step-n w-6 font-display text-3xl italic text-honey tabular" />
+                    <span><b className="block text-lg font-semibold">{a}</b>{" "}<span className="text-white/70">{b}</span></span>
                   </li>
                 ))}
               </ol>
@@ -143,12 +152,12 @@ export default function Home() {
           <p className="mt-4 max-w-[48ch] text-lg leading-relaxed text-white/80">
             ИИ подбирает медоносы под каждую голодную улицу. Эти закрывают {monthsText(s.gapMonths)}:
           </p>
-          <ul className="mt-7 grid max-w-[44rem] gap-3 sm:grid-cols-2">
-            {picks.map((p) => (
-              <li key={p.id}>
-                <Link href={`/plants/${p.id}`} className="flex items-center gap-4 rounded-2xl border border-white/15 bg-black/35 p-3 backdrop-blur-md transition-colors hover:border-honey">
+          <ul className="stagger mt-7 grid max-w-[44rem] gap-3 sm:grid-cols-2">
+            {picks.map((p, i) => (
+              <li key={p.id} style={{ "--i": i } as React.CSSProperties}>
+                <Link href={`/plants/${p.id}`} className="glass flex items-center gap-4 p-3">
                   {/* eslint-disable-next-line @next/next/no-img-element -- превью растения */}
-                  <img src={photoOf(p.id)} alt="" loading="lazy" className="size-16 shrink-0 rounded-xl object-cover" />
+                  <img src={photoOf(p.id)} alt="" loading="lazy" className="hex size-16 shrink-0 object-cover" />
                   <span className="min-w-0">
                     <b className="block font-display text-xl font-semibold">{p.name}</b>
                     <span className="block text-sm text-white/70">цветёт: {monthsText(p.bloom)}</span>
@@ -167,25 +176,25 @@ export default function Home() {
             Пчела ищет корм по запаху. Мы сажаем пахучие медоносы цепочкой клумб от парка к голодной улице:
             пчела перелетает от одной к другой и находит путь туда, где корма раньше не было.
           </p>
-          <ol className="mt-7 grid max-w-[46rem] gap-3 sm:grid-cols-3">
+          <ol className="steps stagger mt-7 grid max-w-[46rem] gap-3 sm:grid-cols-3">
             {[
               ["Парк", "откуда летят пчёлы"],
               ["Клумба каждые 150–200 м", "чабрец, шалфей, иссоп"],
               ["Голодная улица", "новые посадки медоносов"],
             ].map(([a, b], i) => (
-              <li key={a} className="rounded-2xl border border-white/15 bg-black/35 p-4 backdrop-blur-md">
-                <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-honey">шаг {i + 1}</span>
-                <b className="mt-1 block font-display text-xl font-semibold">{a}</b>
+              <li key={a} className="glass p-4" style={{ "--i": i } as React.CSSProperties}>
+                <span aria-hidden className="step-k font-mono text-[11px] uppercase tracking-[0.16em] text-honey" />
+                <b className="mt-1 block font-display text-xl font-semibold">{a}</b>{" "}
                 <span className="text-sm text-white/70">{b}</span>
               </li>
             ))}
           </ol>
-          <ul className="mt-6 flex flex-wrap gap-2">
-            {scent.map((p) => (
-              <li key={p.id}>
-                <Link href={`/plants/${p.id}`} className="flex items-center gap-2 rounded-full border border-white/20 bg-black/35 py-1 pl-1 pr-4 backdrop-blur-md transition-colors hover:border-honey">
+          <ul className="stagger mt-6 flex flex-wrap gap-2">
+            {scent.map((p, i) => (
+              <li key={p.id} style={{ "--i": i + 3 } as React.CSSProperties}>
+                <Link href={`/plants/${p.id}`} className="glass flex items-center gap-2 !rounded-full py-1 pl-1 pr-4">
                   {/* eslint-disable-next-line @next/next/no-img-element -- превью растения */}
-                  <img src={photoOf(p.id)} alt="" loading="lazy" className="size-9 rounded-full object-cover" />
+                  <img src={photoOf(p.id)} alt="" loading="lazy" className="hex size-9 object-cover" />
                   <span className="text-[15px] font-semibold">{p.name}</span>
                   <span className="text-sm text-white/60">{monthsText(p.bloom)}</span>
                 </Link>
@@ -201,11 +210,16 @@ export default function Home() {
           <p className="mt-5 max-w-[50ch] text-lg leading-relaxed text-white/80">
             Доля улиц центра, откуда пчела долетает до корма в самый голодный месяц: сейчас и после {recs.length} посадок, которые предлагает ИИ.
           </p>
-          <p className="mt-8 flex items-baseline gap-5 font-display tabular">
-            <span className="text-6xl font-semibold text-white/60 sm:text-7xl">{s.reachBefore}%</span>
-            <span aria-hidden className="text-4xl text-white/50">→</span>
-            <span className="sr-only">, после посадок</span>
-            <span className="text-7xl font-semibold text-honey sm:text-8xl">{s.reachAfter}%</span>
+          <p className="mt-8 flex flex-wrap items-end gap-x-6 gap-y-2 font-display tabular">
+            <span className="flex flex-col">
+              <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-white/55">сейчас</span>{" "}
+              <span className="text-6xl font-semibold text-white/60 sm:text-7xl">{s.reachBefore} %</span>
+            </span>{" "}
+            <span aria-hidden className="pb-3 text-4xl text-white/50">→</span>{" "}
+            <span className="flex flex-col">
+              <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-honey">после посадок</span>{" "}
+              <CountUp to={s.reachAfter} suffix=" %" className="text-7xl font-semibold text-honey sm:text-8xl" />
+            </span>
           </p>
           <div className="mt-8"><Link href="/map" className="btn-honey"><IconMap size={20} />Посадить в симуляторе</Link></div>
         </Slide>
@@ -216,15 +230,10 @@ export default function Home() {
           <div className="mt-7 grid max-w-[60rem] gap-8 lg:grid-cols-2">
             <div>
               <h3 className="font-mono text-[12px] font-normal uppercase tracking-[0.18em] text-white/60">Как заработать</h3>
-              <ul className="mt-3 divide-y divide-white/15 border-y border-white/15">
-                {[
-                  ["+10", "фото улицы или двора"],
-                  ["+5", "за каждое дерево, которое узнал ИИ"],
-                  ["×2", "фото из «белого пятна», где мы знаем мало"],
-                  ["+50", "подтверждённая посадка медоноса"],
-                ].map(([v, t]) => (
-                  <li key={t} className="flex items-baseline gap-4 py-2.5">
-                    <b className="w-14 shrink-0 font-display text-2xl font-semibold text-honey tabular">{v}</b>
+              <ul className="stagger glass mt-3 divide-y divide-white/10 px-5">
+                {RULES_TEXT.map(([v, t], i) => (
+                  <li key={t} className="flex items-baseline gap-4 py-2.5" style={{ "--i": i } as React.CSSProperties}>
+                    <b className="w-20 shrink-0 whitespace-nowrap font-display text-2xl font-semibold text-honey tabular">{v}</b>{" "}
                     <span className="text-white/85">{t}</span>
                   </li>
                 ))}
@@ -232,11 +241,11 @@ export default function Home() {
             </div>
             <div>
               <h3 className="font-mono text-[12px] font-normal uppercase tracking-[0.18em] text-white/60">На что потратить</h3>
-              <ul className="mt-3 divide-y divide-white/15 border-y border-white/15">
-                {SHOP.map((it) => (
-                  <li key={it.id} className="flex items-baseline justify-between gap-4 py-2.5">
-                    <span className="text-white/85">{it.n}</span>
-                    <b className="shrink-0 font-mono text-sm font-semibold text-honey tabular">{it.c}</b>
+              <ul className="stagger glass mt-3 divide-y divide-white/10 px-5">
+                {SHOP.map((it, i) => (
+                  <li key={it.id} className="flex items-baseline justify-between gap-4 py-2.5" style={{ "--i": i } as React.CSSProperties}>
+                    <span className="text-white/85">{it.n}</span>{" "}
+                    <b className="shrink-0 font-mono text-sm font-semibold text-honey tabular">{it.c} баллов</b>
                   </li>
                 ))}
               </ul>
