@@ -161,8 +161,8 @@ export function ScanApp({ aiReady }: { aiReady: boolean }) {
           <label
             onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
             onDrop={(e) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files[0]); }}
-            className={`grid min-h-56 cursor-pointer place-items-center gap-3 rounded-lg border-2 border-dashed p-6 text-center ${over ? "border-violet bg-violet-soft" : "border-line"}`}>
-            <span className="grid size-14 place-items-center rounded-full bg-violet-soft text-violet"><IconScan size={28} /></span>
+            className={`grid min-h-56 cursor-pointer place-items-center gap-3 rounded-lg border-2 border-dashed p-6 text-center transition-colors ${over ? "border-pollen bg-pollen-soft" : "border-pollen/30 hover:border-pollen/70"}`}>
+            <span className="grid size-16 place-items-center rounded-full bg-pollen text-[#1a1205] shadow-[0_0_0_8px_color-mix(in_oklab,var(--pollen)_18%,transparent)]"><IconScan size={30} /></span>
             <span className="max-w-xs text-muted">Сфотографируйте двор, улицу или сквер. На компьютере можно перетащить фото сюда.</span>
             <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} aria-label="Выбрать фото" />
           </label>
@@ -243,7 +243,7 @@ export function ScanApp({ aiReady }: { aiReady: boolean }) {
             {r.emptyMonths.length > 0 && (<div><p className="mb-1.5 text-sm text-muted">Без корма для пчёл:</p><MonthStrip on={[]} gaps={r.emptyMonths} label="Пустые месяцы на фото" /></div>)}
             {r.verdict && <p>{r.verdict}</p>}
             {(r.recommend.plants.length > 0 || r.recommend.text) && (
-              <div className="rounded-lg bg-violet-soft p-3">
+              <div className="rounded-lg border border-pollen/30 bg-pollen-soft/60 p-3">
                 <p className="text-sm font-semibold">Что посадить здесь</p>
                 {r.recommend.text && <p className="mt-1 text-sm">{r.recommend.text}</p>}
                 <ul className="mt-2 flex flex-wrap gap-2">

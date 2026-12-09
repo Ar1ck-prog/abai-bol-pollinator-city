@@ -256,6 +256,8 @@ export function Legend() {
         ))}
         <li className="flex items-center gap-1.5"><i className="size-2.5 rounded-full opacity-50" style={{ background: "var(--muted)" }} aria-hidden />вид не определён</li>
         <li className="flex items-center gap-1.5"><i className="size-2.5 rounded-full border-[1.5px] border-surface" style={{ background: "var(--violet)" }} aria-hidden />вид подтвердили жители по фото</li>
+        <li className="flex items-center gap-1.5"><i className="h-0 w-4 border-t-2 border-dotted" style={{ borderColor: "#f2b632" }} aria-hidden />ароматный маршрут</li>
+        <li className="flex items-center gap-1.5"><i className="size-2.5 rounded-full border-2 bg-surface" style={{ borderColor: "#f2b632" }} aria-hidden />маячок-мостик (клумба 2–3 м²)</li>
       </ul>
     </div>
   );

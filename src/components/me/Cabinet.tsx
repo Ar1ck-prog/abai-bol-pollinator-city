@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { IconCheck, IconCoin, IconScan } from "../icons";
 import { btn } from "../ui";
 import type { Leaderboard } from "@/app/api/leaderboard/route";
+import { RULES_TEXT } from "@/lib/points";
 import { SHOP } from "@/lib/shop";
 import { confetti, resetWallet, spend, useWallet } from "@/lib/wallet";
 
@@ -28,6 +29,8 @@ export function Cabinet() {
   }, [lb, w.points]);
   const place = board.findIndex((r) => r.me) + 1;
   const nextUp = place > 1 ? board[place - 2] : null;
+  const goal = [...SHOP].sort((a, b) => a.c - b.c).find((s) => s.c > w.points) ?? null;
+  const earned = w.history.filter((h) => h.v > 0);
 
   const buy = (s: (typeof SHOP)[number], el: HTMLElement) => {
     if (pending !== s.id) { setPending(s.id); return; }
@@ -42,9 +45,17 @@ export function Cabinet() {
         <section aria-labelledby="bal-h" className="rounded-xl border border-line bg-surface p-5 sm:p-6">
           <h2 id="bal-h" className="font-sans text-base font-bold">Баланс</h2>
           <p className="mt-2 flex items-baseline gap-2">
-            <b className="font-display text-5xl font-medium tabular">{w.points}</b>
+            <b className="font-display text-6xl font-medium tabular text-pollen">{w.points}</b>
             <span className="text-muted">баллов · демо-счёт</span>
           </p>
+          {goal && (
+            <div className="mt-4">
+              <div className="flex justify-between text-xs text-muted"><span>До бонуса «{goal.n}»</span><span className="font-mono">{w.points} / {goal.c}</span></div>
+              <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-sunken">
+                <span className="block h-full rounded-full bg-gradient-to-r from-[#e2a91b] to-[#f7c75a] transition-[width] duration-700" style={{ width: `${Math.max(3, (w.points / goal.c) * 100)}%` }} />
+              </div>
+            </div>
+          )}
           <dl className="mt-5 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-line bg-line text-sm">
             {[["Фото отправлено", w.photos], ["Место в районе", `${place} из ${board.length}`], ["Бонусов получено", w.codes.length]].map(([k, v]) => (
               <div key={k} className="flex flex-col-reverse justify-end bg-surface px-3 py-2.5"><dt className="text-xs text-muted">{k}</dt><dd className="m-0 font-display text-lg font-medium">{v}</dd></div>
@@ -56,6 +67,12 @@ export function Cabinet() {
           </div>
 
           <h2 className="mt-8 font-sans text-base font-bold">История</h2>
+          {!earned.length && (
+            <div className="mt-3 rounded-lg border border-dashed border-pollen/40 p-4 text-sm">
+              <p className="font-semibold">Пока ни одного фото</p>
+              <p className="mt-1 text-muted">Снимите двор или улицу с деревьями: {RULES_TEXT.slice(0, 3).map(([v, t]) => `${v} ${t}`).join("; ")}.</p>
+            </div>
+          )}
           <ul className="mt-2 divide-y divide-line text-sm">
             {w.history.slice().reverse().slice(0, 8).map((h, i) => (
               <li key={`${h.at}-${i}`} className="flex justify-between gap-3 py-2"><span className="min-w-0 truncate">{h.t}</span><span className={`font-mono ${h.v > 0 ? "text-fed-ink" : "text-hungry-ink"}`}>{h.v > 0 ? "+" : ""}{h.v}</span></li>

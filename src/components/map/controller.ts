@@ -5,7 +5,7 @@ import type { ExpressionSpecification, GeoJSONSource, Map as MLMap } from "mapli
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
 import { heatClass, toLL, type CellStats, type Corridors, type Planting, type Recommendation } from "@/lib/model";
-import { scentRoute } from "@/lib/plan";
+import { routeGeoJSON, scentRoute } from "@/lib/plan";
 import { PLANT_BY_ID, SPECIES_KEYS, TREE_SPECIES, monthsText, seasonOf } from "@/lib/species";
 import type { MapBoot } from "@/lib/boot";
 import type { DistrictData } from "@/lib/district.client";
@@ -257,6 +257,7 @@ export class MapController {
     map.addSource("drone", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [meta.drone.poly] } } });
     map.addSource("corr", { type: "geojson", data: this.corrFC() });
     map.addSource("sel", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addSource("route", { type: "geojson", data: this.routeFC() });
 
     const tr = { duration: reduceMotion() ? 0 : 600, delay: 0 };
     for (const k of ["a", "b"] as const) {
@@ -304,6 +305,11 @@ export class MapController {
     }, before);
     map.addLayer({ id: "corr-glow", type: "line", source: "corr", layout: { "line-cap": "round" }, paint: { "line-color": token("--violet"), "line-width": ["interpolate", ["linear"], ["zoom"], 13, 6, 17, 16], "line-opacity": 0.16, "line-blur": 3 } });
     map.addLayer({ id: "corr", type: "line", source: "corr", layout: { "line-cap": "round" }, paint: { "line-color": token("--violet"), "line-width": ["interpolate", ["linear"], ["zoom"], 13, 1.8, 17, 3.5], "line-dasharray": ["case", ["==", ["get", "kind"], "zone"], ["literal", [1, 2]], ["literal", [3, 1.5]]] } });
+    // ароматный маршрут: янтарная тропа между точками посадки, мостики — маленькие клумбы на длинных отрезках
+    const LEG: ExpressionSpecification = ["==", ["get", "kind"], "leg"];
+    map.addLayer({ id: "route-glow", type: "line", source: "route", filter: LEG, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#f2b632", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 8, 17, 22], "line-opacity": 0.18, "line-blur": 4 } });
+    map.addLayer({ id: "route", type: "line", source: "route", filter: LEG, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#f2b632", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 1.6, 17, 3.2], "line-opacity": 0.9, "line-dasharray": [0.5, 2.2] } });
+    map.addLayer({ id: "route-bridge", type: "circle", source: "route", filter: ["==", ["get", "kind"], "bridge"], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 3, 17, 7], "circle-color": token("--surface"), "circle-stroke-color": "#f2b632", "circle-stroke-width": 2 } });
     map.addLayer({ id: "sel", type: "circle", source: "sel", paint: { "circle-radius": ["get", "r"], "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": token("--violet"), "circle-stroke-width": 2.5 } });
     if (this.is3D) this.addBuildings();
     this.applyMonth(true);
@@ -415,6 +421,7 @@ export class MapController {
     vis("drone-line", this.layers.has("drone"));
     vis("corr", this.layers.has("corridors"));
     vis("corr-glow", this.layers.has("corridors"));
+    for (const id of ["route", "route-glow", "route-bridge"]) vis(id, this.layers.has("recs"));
     vis("car", this.layers.has("car"));
     vis("pano", this.layers.has("pano"));
     this.applyMonth(true);
@@ -445,7 +452,13 @@ export class MapController {
     this.renderRecs();
   }
 
+  private routeFC(): GeoJSON.FeatureCollection {
+    if (this.opts.passive || this.recs.length < 2) return { type: "FeatureCollection", features: [] };
+    return routeGeoJSON(this.boot.meta, this.recs) as GeoJSON.FeatureCollection;
+  }
+
   private renderRecs() {
+    (this.map.getSource("route") as GeoJSONSource | undefined)?.setData(this.routeFC());
     if (this.opts.passive) return;
     this.recMarkers.forEach((m) => m.remove());
     this.recMarkers = this.recs.map((r) => {

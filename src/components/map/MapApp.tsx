@@ -23,7 +23,7 @@ type Snap = "peek" | "half" | "full";
 const LAYER_LIST: { key: LayerKey; label: string }[] = [
   { key: "heat", label: "Корм по сезону" },
   { key: "trees", label: "Деревья (OSM)" },
-  { key: "recs", label: "Рекомендации" },
+  { key: "recs", label: "Точки посадки и ароматный маршрут" },
   { key: "corridors", label: "Пчелиные коридоры" },
   { key: "citizen", label: "Подтверждённые виды" },
 ];
@@ -293,7 +293,7 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
               <div className="grid gap-1">
                 {LAYER_LIST.map((l) => (
                   <label key={l.key} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm hover:bg-sunken has-[:checked]:font-semibold">
-                    <input type="checkbox" className="size-4 accent-[var(--violet)]" checked={layers.has(l.key)} onChange={() => toggleLayer(l.key)} />
+                    <input type="checkbox" className="size-4 accent-[var(--pollen)]" checked={layers.has(l.key)} onChange={() => toggleLayer(l.key)} />
                     {l.label}
                   </label>
                 ))}
@@ -323,6 +323,8 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
         <button type="button" onClick={() => ctrlRef.current?.zoomBy(-0.8)} aria-label="Отдалить" className="grid size-11 place-items-center rounded-md border border-line bg-surface shadow-float hover:border-ink"><IconMinus size={18} /></button>
         <button type="button" onClick={() => ctrlRef.current?.fitDistrict()} aria-label="Показать весь район" className="grid size-11 place-items-center rounded-md border border-line bg-surface shadow-float hover:border-ink"><IconExpand size={18} /></button>
       </div>
+
+      {ready && !error && !compare && !sel && <Coach onStart={() => openRec(recs[0]?.index ?? 1)} />}
 
       {/* подсказки и тосты */}
       <p className="pointer-events-none absolute bottom-[132px] left-3 z-10 hidden rounded-md bg-surface/95 px-2 py-1 text-xs text-muted lg:block">
@@ -398,6 +400,41 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
         <div ref={boxRef} className="h-full w-full" />
       </div>
       <KeyEsc onEsc={() => { setPlacing(false); setLayersOpen(false); }} />
+    </div>
+  );
+}
+
+/** Подсказка при первом открытии: как читать карту за 10 секунд. Закрывается навсегда. */
+function Coach({ onStart }: { onStart: () => void }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let seen = false;
+    try { seen = localStorage.getItem("hb-coach") === "1"; } catch {}
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- показываем один раз после загрузки карты
+    if (!seen) setOpen(true);
+  }, []);
+  if (!open) return null;
+  const close = () => { setOpen(false); try { localStorage.setItem("hb-coach", "1"); } catch {} };
+  const steps: [string, string][] = [
+    ["Месяц", "Внизу выбран август. Красная штриховка — улицы, где пчёлам в этот месяц нечего есть."],
+    ["Точка", "Нажмите на номер: что, сколько и где посадить, какие месяцы это закроет."],
+    ["Маршрут", "Янтарная тропа — ароматный маршрут: по запаху цветов пчела летит от точки к точке."],
+  ];
+  return (
+    <div role="dialog" aria-label="Как читать карту" className="coach absolute left-3 right-3 top-[72px] z-20 max-w-sm rounded-xl border border-pollen/40 bg-surface/95 p-4 shadow-float backdrop-blur sm:right-auto">
+      <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-pollen">Как читать карту</p>
+      <ol className="mt-3 grid gap-2.5">
+        {steps.map(([t, d], i) => (
+          <li key={t} className="flex gap-3 text-sm">
+            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-pollen font-mono text-xs font-bold text-[#1a1408]">{i + 1}</span>
+            <span><b>{t}.</b> <span className="text-muted">{d}</span></span>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-4 flex gap-2">
+        <button type="button" onClick={() => { close(); onStart(); }} className="btn-honey !min-h-10 !px-4 !text-sm">Показать точку №1</button>
+        <button type="button" onClick={close} className="min-h-10 rounded-full px-4 text-sm font-semibold text-muted hover:text-ink">Понятно</button>
+      </div>
     </div>
   );
 }

@@ -43,7 +43,7 @@ export function Catalog({ gaps }: { gaps: number[] }) {
         </fieldset>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-semibold">
-            <input type="checkbox" checked={dry} onChange={(e) => setDry(e.target.checked)} className="size-4 accent-[var(--violet)]" />
+            <input type="checkbox" checked={dry} onChange={(e) => setDry(e.target.checked)} className="size-4 accent-[var(--pollen)]" />
             Только засухоустойчивые
           </label>
           <p className="text-sm text-muted" aria-live="polite">Найдено: {list.length} из {PLANTS.length}</p>

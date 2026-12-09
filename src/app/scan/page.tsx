@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ScanApp } from "@/components/scan/ScanApp";
+import { PageShell } from "@/components/site/PageBackdrop";
 import { hasGeminiKey } from "@/lib/gemini.server";
 
 export const metadata: Metadata = {
@@ -10,13 +11,15 @@ export const metadata: Metadata = {
 
 export default function ScanPage() {
   return (
-    <div className="wrap-page pb-8 pt-8 sm:pt-12">
-      <div className="mb-8 max-w-[62ch]">
-        <p className="eyebrow">Жителям</p>
-        <h1 className="mt-2 text-2xl font-bold sm:text-4xl">Сфотографируйте свою улицу и получите баллы</h1>
-        <p className="mt-3 text-muted sm:text-lg">ИИ найдёт на снимке деревья и цветники, отметит, полезны ли они пчёлам, и подскажет, что посадить. Фото с координатами уточняют карту района.</p>
+    <PageShell src="/video/web/posters/bumblebee-hyssop.jpg" pos="70% 45%">
+      <div className="wrap-page pb-8 pt-10 sm:pt-20">
+        <div className="mb-10 max-w-[62ch]">
+          <p className="eyebrow">Жителям</p>
+          <h1 className="page-title mt-3 text-4xl font-bold leading-[1.05] sm:text-6xl">Сфотографируйте улицу — <em>получите баллы</em></h1>
+          <p className="mt-4 text-muted sm:text-lg">ИИ найдёт на снимке деревья и цветники, отметит, полезны ли они пчёлам, и подскажет, что посадить. Фото с координатами уточняют карту района.</p>
+        </div>
+        <ScanApp aiReady={hasGeminiKey()} />
       </div>
-      <ScanApp aiReady={hasGeminiKey()} />
-    </div>
+    </PageShell>
   );
 }

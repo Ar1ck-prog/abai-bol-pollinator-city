@@ -50,7 +50,7 @@ export function ReportApp({ initial, zones }: { initial: ReportDoc; zones: Zone[
           <div className="space-y-1">
             {zones.map((z) => (
               <label key={z.index} className="flex min-h-10 cursor-pointer items-start gap-2.5 rounded-md p-1.5 text-sm hover:bg-sunken">
-                <input type="checkbox" checked={pick.has(z.index)} onChange={() => toggle(z.index)} className="mt-1 size-4 shrink-0 accent-[var(--violet)]" />
+                <input type="checkbox" checked={pick.has(z.index)} onChange={() => toggle(z.index)} className="mt-1 size-4 shrink-0 accent-[var(--pollen)]" />
                 <span><b className="font-mono text-violet">{z.index}.</b> {z.short}<span className="block text-xs text-muted">закрывает {monthsText(z.closed)}</span></span>
               </label>
             ))}
