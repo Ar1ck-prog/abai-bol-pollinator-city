@@ -49,3 +49,6 @@ __pycache__
 
 # исходники видео с Pexels (на сайте — сжатые копии в public/video/web)
 /media-src
+
+# taste-skill checks (chrome profile, shots)
+/public/home/.taste-skill/

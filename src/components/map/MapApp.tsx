@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IconCompare, IconCube, IconExpand, IconLayers, IconMinus, IconPlus, Logo } from "../icons";
-import { ThemeToggle } from "../site/Nav";
 import { loadDistrict, type DistrictData } from "@/lib/district.client";
 import type { MapBoot } from "@/lib/boot";
 import {
@@ -311,7 +310,6 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
           className={`pointer-events-auto flex h-11 items-center gap-2 rounded-md border px-3 text-sm font-semibold shadow-float ${compare ? "border-ink bg-ink text-bg" : "border-line bg-surface hover:border-ink"}`}>
           <IconCompare size={18} /><span className="hidden md:inline">Сравнить</span>
         </button>
-        <div className="pointer-events-auto hidden sm:block"><ThemeToggle /></div>
       </div>
       {compare && ready && mainCtrl && (
         <Compare main={mainCtrl} boot={boot} monthA={month} monthB={monthB} setMonthB={setMonthB}

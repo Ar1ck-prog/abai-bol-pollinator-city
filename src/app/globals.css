@@ -1,102 +1,41 @@
 @import "tailwindcss";
 
 /* Токены описаны в DESIGN.md. Меняем значение там и здесь одновременно. */
+/* Токены описаны в DESIGN.md. Один тёмный стиль на весь сайт: почти чёрный фон, медовый акцент (Hungry Bee 2026). */
 :root {
-  color-scheme: light;
-  --bg: #f5f2ea;
-  --surface: #ffffff;
-  --sunken: #ede8dc;
-  --ink: #1b231e;
-  --muted: #5a6058;
-  --line: #dcd5c6;
-  --pollen: #e2a91b;
-  --pollen-ink: #7a5200;
-  --pollen-soft: #f8ebc5;
-  --on-pollen: #1e1500;
-  --violet: #6a4bcf;
-  --violet-soft: #ece6fb;
-  --on-violet: #ffffff;
-  --hungry: #d55e00;
-  --hungry-ink: #a8430c;
-  --hungry-soft: #fbe3d3;
-  --fed: #009e73;
-  --fed-ink: #0b7a57;
-  --heat-0: #d55e00;
-  --heat-1: #f2b880;
-  --heat-2: #7fd1b4;
-  --heat-3: #009e73;
-  --t0: #9aa39c;
-  --t1: #a9c48f;
-  --t2: #e6bc45;
-  --t3: #b8690a;
-  --shadow-float: 0 12px 32px -16px rgb(20 30 25 / 0.35);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #0b130f;
-    --surface: #122019;
-    --sunken: #0f1a14;
-    --ink: #e6ece7;
-    --muted: #9eaaa2;
-    --line: #22352b;
-    --pollen: #f2b632;
-    --pollen-ink: #f3d07a;
-    --pollen-soft: #3a3015;
-    --on-pollen: #1e1500;
-    --violet: #a990f7;
-    --violet-soft: #2a2345;
-    --on-violet: #0f1512;
-    --hungry: #f08a4b;
-    --hungry-ink: #f4a271;
-    --hungry-soft: #3e2418;
-    --fed: #3cc79a;
-    --fed-ink: #5ed6ac;
-    --heat-0: #f08a4b;
-    --heat-1: #c9814a;
-    --heat-2: #2f8f70;
-    --heat-3: #3cc79a;
-    --t0: #6f8077;
-    --t1: #86a777;
-    --t2: #e2b443;
-    --t3: #f08a2c;
-    --shadow-float: 0 12px 32px -12px rgb(0 0 0 / 0.6);
-  }
-}
-:root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b130f;
-  --surface: #122019;
-  --sunken: #0f1a14;
-  --ink: #e6ece7;
-  --muted: #9eaaa2;
-  --line: #22352b;
-  --pollen: #f2b632;
-  --pollen-ink: #f3d07a;
-  --pollen-soft: #3a3015;
-  --on-pollen: #1e1500;
-  --violet: #a990f7;
-  --violet-soft: #2a2345;
-  --on-violet: #0f1512;
-  --hungry: #f08a4b;
-  --hungry-ink: #f4a271;
-  --hungry-soft: #3e2418;
+  --bg: #0d0d0c;
+  --surface: #181816;
+  --sunken: #121211;
+  --ink: #f3efe6;
+  --muted: #a5a093;
+  --line: #2a2926;
+  --pollen: #ffb81c;
+  --pollen-ink: #ffcf66;
+  --pollen-soft: #3a2c0c;
+  --on-pollen: #0d0d0c;
+  /* бывший фиолетовый: в новом стиле его нет, ссылки и фокус медовые */
+  --violet: #ffb81c;
+  --violet-soft: #3a2c0c;
+  --on-violet: #0d0d0c;
+  --hungry: #f26a3d;
+  --hungry-ink: #ff9a76;
+  --hungry-soft: #3e2016;
   --fed: #3cc79a;
   --fed-ink: #5ed6ac;
-  --heat-0: #f08a4b;
+  --heat-0: #f26a3d;
   --heat-1: #c9814a;
   --heat-2: #2f8f70;
   --heat-3: #3cc79a;
-  --t0: #6f8077;
+  --t0: #6f6b62;
   --t1: #86a777;
-  --t2: #e2b443;
-  --t3: #f08a2c;
+  --t2: #ffb81c;
+  --t3: #f26a3d;
   --shadow-float: 0 12px 32px -12px rgb(0 0 0 / 0.6);
 }
 
 @theme inline {
-  --color-honey: #f2b632; /* главная: один медовый цвет */
+  --color-honey: #ffb81c; /* главная: один медовый цвет */
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-sunken: var(--sunken);
@@ -120,9 +59,9 @@
   --color-t2: var(--t2);
   --color-t3: var(--t3);
 
-  --font-display: var(--font-serif), Georgia, "Times New Roman", serif;
-  --font-sans: var(--font-manrope), "Segoe UI", system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, Consolas, monospace;
+  --font-display: var(--font-geist), "Segoe UI", system-ui, sans-serif;
+  --font-sans: var(--font-geist), "Segoe UI", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, Consolas, monospace;
 
   --text-xs: 0.75rem;
   --text-xs--line-height: 1rem;
@@ -165,8 +104,8 @@ h2,
 h3 {
   font-family: var(--font-display);
   text-wrap: balance;
-  letter-spacing: -0.005em;
-  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-weight: 500;
 }
 :focus-visible {
   outline: 2px solid var(--violet);
@@ -210,14 +149,14 @@ h3 {
 .page-backdrop::before { content: ""; position: absolute; inset: 0; z-index: 1;
   background: linear-gradient(90deg, var(--bg) 0%, color-mix(in oklab, var(--bg) 55%, transparent) 45%, transparent 75%); }
 .page-backdrop::after { content: ""; position: absolute; inset: -20% -10% auto auto; width: 70%; height: 120%; z-index: 1;
-  background: radial-gradient(closest-side, rgba(242,182,50,.16), transparent 70%); }
+  background: radial-gradient(closest-side, rgba(255,184,28,.16), transparent 70%); }
 :root[data-theme="light"] .page-backdrop img { opacity: .3; }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .page-backdrop img { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .page-backdrop img { animation: none; } }
 /* карточки поверх фона — стекло с мягкой тенью */
 .page-backdrop ~ * .bg-surface { background-color: color-mix(in oklab, var(--surface) 82%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }
 .page-backdrop ~ * .rounded-lg.border-line, .page-backdrop ~ * .rounded-xl.border-line { box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 24px 48px -28px rgba(0,0,0,.55); }
-.page-title em { font-style: italic; color: var(--pollen); }
+.page-title em { font-style: normal; color: var(--pollen); }
 
 /* на полноэкранной карте подвал не нужен */
 body:has(#map-root) .site-footer { display: none; }
@@ -421,13 +360,13 @@ body:has(.slides) .site-footer { display: none; }
 .slide-title { font-size: clamp(2.1rem, min(6.6vw, 8.4vh), 5.75rem); }
 .slide-title-sm { font-size: clamp(1.9rem, min(5.4vw, 6.6vh), 4.5rem); }
 .slide h2, .slide h1 { font-weight: 600; letter-spacing: -0.01em; line-height: 1.04; }
-.slide em { font-style: italic; color: #f2b632; }
+.slide em { font-style: normal; color: #ffb81c; }
 .slide .tabular { font-variant-numeric: tabular-nums; }
-.btn-honey { display: inline-flex; min-height: 3.25rem; align-items: center; gap: .6rem; border-radius: 999px; background: #f2b632; color: #1a1205; padding: 0 1.6rem; font-weight: 600; font-size: 1rem; transition: transform .2s, background .2s; }
-.btn-honey:hover { background: #f7c75a; transform: translateY(-1px); }
-.btn-line { display: inline-flex; min-height: 3.25rem; align-items: center; gap: .6rem; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); color: #fff; padding: 0 1.5rem; font-weight: 600; font-size: 1rem; transition: border-color .2s, background .2s; }
-.btn-line:hover { border-color: #f2b632; background: rgba(242,182,50,.08); }
-.hatch-honey { background: repeating-linear-gradient(135deg, rgba(242,182,50,.9) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 1px rgba(242,182,50,.9); }
+.btn-honey { display: inline-flex; min-height: 3rem; align-items: center; gap: .6rem; border-radius: 10px; background: #ffb81c; color: #0d0d0c; padding: 0 1.4rem; font-weight: 500; font-size: 1rem; transition: transform .2s, background .2s; }
+.btn-honey:hover { background: #ffc94d; transform: translateY(-1px); } .btn-honey:active, .btn-line:active { transform: translateY(1px); }
+.btn-line { display: inline-flex; min-height: 3rem; align-items: center; gap: .6rem; border-radius: 10px; border: 1px solid rgba(255,255,255,.22); color: var(--ink); padding: 0 1.4rem; font-weight: 500; font-size: 1rem; transition: border-color .2s, background .2s; }
+.btn-line:hover { border-color: #ffb81c; background: rgba(255,184,28,.08); }
+.hatch-honey { background: repeating-linear-gradient(135deg, rgba(255,184,28,.9) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 1px rgba(255,184,28,.9); }
 
 /* ── Главная: атмосфера, стекло, появление ── */
 .slides-vignette { background: radial-gradient(120% 95% at 50% 45%, transparent 55%, rgba(5,10,7,.55) 100%); pointer-events: none; }
@@ -437,7 +376,7 @@ body:has(.slides) .site-footer { display: none; }
 .glass { position: relative; border-radius: 22px; background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.02)), rgba(11,19,15,.58); border: 1px solid rgba(255,255,255,.12);
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
   transition: border-color .25s, box-shadow .25s, transform .25s; }
-a.glass:hover, .glass-hover:hover { border-color: rgba(242,182,50,.7); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 0 0 1px rgba(242,182,50,.25), 0 12px 40px -12px rgba(242,182,50,.45); transform: translateY(-2px); }
+a.glass:hover, .glass-hover:hover { border-color: rgba(255,184,28,.7); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 0 0 1px rgba(255,184,28,.25), 0 12px 40px -12px rgba(255,184,28,.45); transform: translateY(-2px); }
 /* соты: фирменный мотив, маска для фото растений */
 .hex { clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0% 50%); border-radius: 0; }
 /* шаги: номер рисует CSS, в тексте страницы он не дублируется */
@@ -467,20 +406,20 @@ a.glass:hover, .glass-hover:hover { border-color: rgba(242,182,50,.7); box-shado
 /* ведущий абзац: ярче и плотнее, с тенью — читается на светлом небе и цветах */
 .lead { font-size: clamp(1.1rem, 1.5vw, 1.3rem); line-height: 1.55; font-weight: 500; color: rgba(255,255,255,.94); text-shadow: 0 1px 2px rgba(0,0,0,.5), 0 2px 18px rgba(0,0,0,.55); }
 /* огромная цифра эффекта */
-.big-num { font-size: clamp(7rem, min(26vw, 30vh), 17rem); text-shadow: 0 10px 60px rgba(242,182,50,.35); }
+.big-num { font-size: clamp(7rem, min(26vw, 30vh), 17rem); text-shadow: 0 10px 60px rgba(255,184,28,.35); }
 /* маршрут: пчела летит от парка к улице, задерживаясь у клумб */
 @keyframes route-fly { 0% { left: calc(6% - 9px); } 22%,30% { left: calc(28% - 9px); } 44%,52% { left: calc(50% - 9px); } 66%,74% { left: calc(72% - 9px); } 96%,100% { left: calc(94% - 9px); } }
 .route-bee { left: calc(6% - 9px); }
 .is-on .route-bee { animation: route-fly 7s cubic-bezier(.45,0,.55,1) .8s infinite; }
 .more > summary { list-style: none; }
 .more > summary::-webkit-details-marker { display: none; }
-.more > summary::after { content: "+"; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 999px; border: 1px solid rgba(242,182,50,.6); font-weight: 400; }
+.more > summary::after { content: "+"; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 999px; border: 1px solid rgba(255,184,28,.6); font-weight: 400; }
 .more[open] > summary::after { content: "−"; }
 /* кнопки управления поверх видео: круглое стекло с тонкой янтарной каймой */
 .ctl-glass { color: #fff; background: linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,.02)), rgba(11,19,15,.55);
-  border: 1px solid rgba(242,182,50,.55); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border: 1px solid rgba(255,184,28,.55); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 8px 24px -10px rgba(0,0,0,.6); transition: border-color .2s, box-shadow .2s, transform .2s; }
-button.ctl-glass:not(:disabled):hover { border-color: #f2b632; box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 0 0 3px rgba(242,182,50,.18), 0 8px 24px -10px rgba(0,0,0,.6); transform: translateY(-1px); }
+button.ctl-glass:not(:disabled):hover { border-color: #ffb81c; box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 0 0 3px rgba(255,184,28,.18), 0 8px 24px -10px rgba(0,0,0,.6); transform: translateY(-1px); }
 @media (prefers-reduced-motion: reduce) {
   .slide-bg-photo.is-on, .is-on .route-bee { animation: none; }
   .slide-bg { transition: none; }
@@ -495,7 +434,7 @@ body:has(.slides) header { background: rgba(11,19,15,.6); -webkit-backdrop-filte
 /* ── Страница «Как работает»: тот же зелёный мир, соты и стекло, что на главной ── */
 .how-atmo { position: relative; isolation: isolate;
   background: radial-gradient(70% 45% at 15% 0%, color-mix(in srgb, #2f7a4f 30%, transparent), transparent 70%),
-              radial-gradient(50% 35% at 100% 12%, rgba(242,182,50,.10), transparent 70%); }
+              radial-gradient(50% 35% at 100% 12%, rgba(255,184,28,.10), transparent 70%); }
 .how-atmo::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 560px; z-index: -1; pointer-events: none; opacity: .5;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 1 54 16v30L28 61 2 46V16zM28 61v36' fill='none' stroke='%23f2b632' stroke-opacity='.16'/%3E%3C/svg%3E");
   -webkit-mask-image: linear-gradient(to bottom, #000, transparent); mask-image: linear-gradient(to bottom, #000, transparent); }

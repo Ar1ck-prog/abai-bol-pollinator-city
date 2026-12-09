@@ -16,6 +16,10 @@ const eslintConfig = defineConfig([
     // prototype/ — история проекта, не линтуем и не меняем
     "prototype/**",
     "data/**",
+    // прототипы дизайна и набор скилла design-taste-frontend — чужой код, не линтуем
+    "public/home/**",
+    "public/variants/**",
+    ".claude/**",
   ]),
 ]);
 

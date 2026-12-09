@@ -9,7 +9,7 @@ const V: Record<Variant, string> = {
   pollen: "bg-pollen text-on-pollen border-pollen hover:brightness-105",
   ink: "bg-ink text-bg border-ink hover:opacity-90",
   // главное действие: тот же «медовый» цвет, что у кнопок на главной
-  violet: "bg-[#f2b632] text-[#1a1205] border-[#f2b632] hover:bg-[#f7c75a] shadow-[0_10px_30px_-12px_rgba(242,182,50,.55)]",
+  violet: "bg-[#ffb81c] text-[#1a1205] border-[#ffb81c] hover:bg-[#f7c75a] shadow-[0_10px_30px_-12px_rgba(255,184,28,.55)]",
   secondary: "bg-surface text-ink border-line hover:border-ink",
   quiet: "bg-transparent text-ink border-transparent hover:underline underline-offset-4",
 };

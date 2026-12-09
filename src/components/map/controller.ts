@@ -48,10 +48,8 @@ const pruneStyle = (_prev: unknown, next: StyleJSON) => {
 };
 const EMPTY_STYLE = { version: 8 as const, sources: {}, layers: [] };
 
-const isDark = () => {
-  const t = document.documentElement.dataset.theme;
-  return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-};
+// одна тёмная тема на весь сайт
+const isDark = () => true;
 const token = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 /** Отступы под панель, шкалу сезона и шторку, чтобы район не прятался под ними. */
 const fitPadding = () => window.innerWidth >= 1024
@@ -281,7 +279,7 @@ export class MapController {
     map.addLayer({
       id: "tree-bloom", type: "circle", source: "trees", filter: ["all", [">=", V, 1], bloomsIn(this.month)],
       paint: {
-        "circle-color": "#f2b632",
+        "circle-color": "#ffb81c",
         "circle-radius": ["interpolate", ["exponential", 1.6], ["zoom"], 13, 6, 16, 18, 18.5, 46],
         "circle-blur": 1,
         "circle-opacity": 0.55,
@@ -307,9 +305,9 @@ export class MapController {
     map.addLayer({ id: "corr", type: "line", source: "corr", layout: { "line-cap": "round" }, paint: { "line-color": token("--violet"), "line-width": ["interpolate", ["linear"], ["zoom"], 13, 1.8, 17, 3.5], "line-dasharray": ["case", ["==", ["get", "kind"], "zone"], ["literal", [1, 2]], ["literal", [3, 1.5]]] } });
     // ароматный маршрут: янтарная тропа между точками посадки, мостики — маленькие клумбы на длинных отрезках
     const LEG: ExpressionSpecification = ["==", ["get", "kind"], "leg"];
-    map.addLayer({ id: "route-glow", type: "line", source: "route", filter: LEG, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#f2b632", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 8, 17, 22], "line-opacity": 0.18, "line-blur": 4 } });
-    map.addLayer({ id: "route", type: "line", source: "route", filter: LEG, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#f2b632", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 1.6, 17, 3.2], "line-opacity": 0.9, "line-dasharray": [0.5, 2.2] } });
-    map.addLayer({ id: "route-bridge", type: "circle", source: "route", filter: ["==", ["get", "kind"], "bridge"], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 3, 17, 7], "circle-color": token("--surface"), "circle-stroke-color": "#f2b632", "circle-stroke-width": 2 } });
+    map.addLayer({ id: "route-glow", type: "line", source: "route", filter: LEG, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffb81c", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 8, 17, 22], "line-opacity": 0.18, "line-blur": 4 } });
+    map.addLayer({ id: "route", type: "line", source: "route", filter: LEG, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffb81c", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 1.6, 17, 3.2], "line-opacity": 0.9, "line-dasharray": [0.5, 2.2] } });
+    map.addLayer({ id: "route-bridge", type: "circle", source: "route", filter: ["==", ["get", "kind"], "bridge"], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 3, 17, 7], "circle-color": token("--surface"), "circle-stroke-color": "#ffb81c", "circle-stroke-width": 2 } });
     map.addLayer({ id: "sel", type: "circle", source: "sel", paint: { "circle-radius": ["get", "r"], "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": token("--violet"), "circle-stroke-width": 2.5 } });
     if (this.is3D) this.addBuildings();
     this.applyMonth(true);
@@ -661,7 +659,7 @@ export class MapController {
 const BEE_SVG = `<svg width="22" height="22" viewBox="-11 -11 22 22"><g>
 <ellipse class="bee-wing" cx="-1" cy="-5" rx="4.5" ry="3" fill="rgba(235,245,255,.75)" stroke="rgba(255,255,255,.9)" stroke-width=".6"/>
 <ellipse class="bee-wing bee-wing-2" cx="-1" cy="5" rx="4.5" ry="3" fill="rgba(235,245,255,.75)" stroke="rgba(255,255,255,.9)" stroke-width=".6"/>
-<ellipse cx="-1.5" cy="0" rx="6" ry="3.6" fill="#f2b632" stroke="#2a1a05" stroke-width=".8"/>
+<ellipse cx="-1.5" cy="0" rx="6" ry="3.6" fill="#ffb81c" stroke="#2a1a05" stroke-width=".8"/>
 <path d="M-4 -3.3v6.6M-1.4 -3.6v7.2M1.2 -3.3v6.6" stroke="#2a1a05" stroke-width="1.3"/>
 <circle cx="5.6" cy="0" r="2.4" fill="#2a1a05"/></g></svg>`;
 

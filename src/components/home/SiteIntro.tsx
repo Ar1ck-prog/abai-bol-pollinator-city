@@ -116,7 +116,7 @@ export function SiteIntro() {
                 <span key={i} aria-hidden className={`intro-letter ${i >= 7 ? "italic text-honey" : ""}`} style={{ animationDelay: `${0.1 + i * 0.03}s` }}>{ch === " " ? " " : ch}</span>
               ))}
             </h1>
-            <span aria-hidden className="intro-rule mt-6 block h-px w-40 bg-gradient-to-r from-transparent via-[#f2b632] to-transparent sm:w-64" style={{ animationDelay: "0.45s" }} />
+            <span aria-hidden className="intro-rule mt-6 block h-px w-40 bg-gradient-to-r from-transparent via-[#ffb81c] to-transparent sm:w-64" style={{ animationDelay: "0.45s" }} />
             <p aria-hidden className="mt-6 max-w-[22ch] text-[1.35rem] font-medium leading-snug text-white/90 [text-wrap:balance] sm:text-[1.9rem]">
               {PHRASE.map((w, i) => (
                 <Fragment key={i}>
@@ -128,7 +128,7 @@ export function SiteIntro() {
             </p>
             <div className="intro-fade mt-10 flex flex-wrap items-center justify-center gap-3" style={{ animationDelay: "0.9s" }}>
               <button ref={enterRef} type="button" onClick={() => enter(true)}
-                className="btn-honey min-h-14 px-8 text-[17px] shadow-[0_10px_40px_-10px_rgba(242,182,50,.7)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                className="btn-honey min-h-14 px-8 text-[17px] shadow-[0_10px_40px_-10px_rgba(255,184,28,.7)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
                 <SoundIcon on /> Войти
               </button>
               <button type="button" onClick={() => enter(false)}
