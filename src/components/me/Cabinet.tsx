@@ -86,7 +86,7 @@ export function Cabinet() {
                 <IconCheck size={18} className="shrink-0 text-fed-ink" />{last.item}: код <b className="font-mono">{last.code}</b>. Покажите его партнёру.
               </p>
             )}
-            <p className="mt-3 text-xs text-muted">Партнёры и коды в демо условные: реальные договорённости появятся после пилота с акиматом.</p>
+            <p className="mt-3 text-xs text-muted">Планируем: партнёров пока нет, коды в демо условные. Договоримся с партнёрами после пилота с акиматом.</p>
           </section>
 
           <section aria-labelledby="board-h" className="rounded-xl border border-line bg-surface p-5 sm:p-6">

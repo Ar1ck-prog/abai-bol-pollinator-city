@@ -9,7 +9,8 @@ import { btn } from "../ui";
 import type { DistrictData } from "@/lib/district.client";
 import type { Meta } from "@/lib/model";
 import { BEE_REACH, toLL, type CellStats, type Corridors, type District, type Planting, type Recommendation } from "@/lib/model";
-import { KIND_LABEL, MONTH_IN, PLANTS, PLANT_BY_ID, SEASON, TREE_SPECIES, VALUE_LABEL, monthsText, photoOf } from "@/lib/species";
+import { PLACE_HOW, PLACE_LABEL, SCENT, amountText, placeType, planItems, scentRoute } from "@/lib/plan";
+import { KIND_LABEL, MONTH_IN, PLANTS, PLANT_BY_ID, SEASON, TREE_SPECIES, VALUE_LABEL, monthsText, photoOf, plural } from "@/lib/species";
 import type { Selection } from "./controller";
 
 const CTX = ["отдельное дерево", "аллея вдоль улицы и арыка", "зелёный массив"];
@@ -39,15 +40,11 @@ function nearestFood(model: DistrictData, stats: CellStats[], from: number, m: n
 
 const compass = (dx: number, dy: number) => DIRS[Math.round((((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360) / 45) % 8];
 
-/** Растения с сильным запахом: из них собираются «ароматные маячки» — без приманок и химии, пахнут сами цветы. */
-const SCENTED = new Set(["shalfey", "chabrec", "issop", "lipa", "akaciya"]);
-
 /** Наш разбор точки: почему здесь, что делать, как она встраивается в ароматный маршрут, что изменится. */
 function RecSolution({ r, recs, model, stats, meta }: { r: Recommendation; recs: Recommendation[]; model: DistrictData | null; stats: CellStats[] | null; meta: Meta }) {
   const st = stats?.[r.cell], c = model?.cells[r.cell];
   const fed = st ? SEASON.filter((m) => st.f[m] > 0).length : null;
   const road = c?.road ?? 0;
-  const inPark = (c?.park ?? -1) >= 0;
   const worst = r.gaps.length ? r.gaps[r.gaps.length - 1] : null;
   const near = model && stats && worst ? nearestFood(model, stats, r.cell, worst, meta) : null;
 
@@ -57,22 +54,17 @@ function RecSolution({ r, recs, model, stats, meta }: { r: Recommendation; recs:
   if (worst) why.push(near ? `В ${MONTH_IN[worst]} ближайший корм в ≈ ${near.m} м${near.m > 600 ? " — дальше, чем летают дикие пчёлы" : ""}.` : `В ${MONTH_IN[worst]} корма нет во всём районе — эта точка его создаёт.`);
   if (st) why.push(st.green ? `Рядом ${st.green} растений, полезных пчёлам ${st.useful}${r.replace ? `; тополей и карагачей ${st.poor}` : ""}.` : "Рядом почти нет зелени.");
 
-  // решение — по типу места
-  const beds = r.plants.filter((p) => p.kind !== "tree"), trees = r.plants.filter((p) => p.kind === "tree");
-  const kind = road >= 40
-    ? { t: "Полоса вдоль дороги", d: `Под дорогами ${road}% ячейки: низкие многолетники полосой не ближе 3 м к проезжей части, деревья — только в существующие лунки.` }
-    : inPark
-      ? { t: "Медоносная поляна в парке", d: "Посев и клумба на газоне парка: места много, полив уже есть." }
-      : { t: "Клумба во дворе", d: "Клумба 15–25 м² из многолетников у дома или школы: сажают жители, поливает управляющая компания." };
+  // решение — по типу места: что, сколько и где именно
+  const place = placeType(c);
+  const items = planItems(r.plants, r.gaps, place);
 
-  // ароматный маршрут: этот маячок и ближайший следующий
-  const scented = r.plants.filter((p) => SCENTED.has(p.id));
-  let next: { i: number; m: number; dir: string } | null = null;
-  for (const o of recs) {
-    if (o.index === r.index) continue;
-    const d = Math.hypot(o.x - r.x, o.y - r.y);
-    if (!next || d < next.m) next = { i: o.index, m: Math.round(d / 10) * 10, dir: compass(o.x - r.x, o.y - r.y).replace(/а$/, "") };
-  }
+  // ароматный маршрут: соседи этой точки по маршруту (тот же маршрут, по которому летают пчёлы)
+  const route = scentRoute(recs);
+  const scented = r.plants.filter((p) => SCENT[p.id]);
+  const legs = route.legs.filter((l) => l.from === r.index || l.to === r.index).map((l) => {
+    const other = recs.find((o) => o.index === (l.from === r.index ? l.to : l.from))!;
+    return { ...l, other: other.index, m: Math.round(l.len / 10) * 10, dir: compass(other.x - r.x, other.y - r.y).replace(/а$/, "") };
+  });
   const after = fed != null ? Math.min(SEASON.length, fed + r.closed.length) : null;
 
   return (
@@ -82,8 +74,25 @@ function RecSolution({ r, recs, model, stats, meta }: { r: Recommendation; recs:
         <ul className="mt-1 list-disc space-y-1 pl-5 text-muted">{why.map((w) => <li key={w}>{w}</li>)}</ul>
       </div>
       <div className="rounded-lg border border-violet/30 bg-violet-soft/40 p-3">
-        <h3 className="font-sans text-sm font-bold">Решение: {kind.t}</h3>
-        <p className="mt-1 text-muted">{kind.d}{beds.length ? ` Цветы: ${beds.map((p) => p.name.toLowerCase()).join(", ")}.` : ""}{trees.length ? ` Деревья: ${trees.map((p) => p.name.toLowerCase()).join(", ")}.` : ""}</p>
+        <h3 className="font-sans text-sm font-bold">Решение: {PLACE_LABEL[place]}</h3>
+        <p className="mt-1 text-muted">{place === "road" ? `Под дорогами ${road}% ячейки. ` : ""}{PLACE_HOW[place]}</p>
+        <table className="mt-2 w-full text-left text-xs">
+          <caption className="sr-only">Что, сколько и где сажать</caption>
+          <thead className="text-muted"><tr><th className="pb-1 font-normal">Что</th><th className="pb-1 font-normal">Сколько</th><th className="pb-1 font-normal">Закрывает</th></tr></thead>
+          <tbody>
+            {items.map((it) => {
+              const p = PLANT_BY_ID[it.plantId];
+              return (
+                <tr key={it.plantId} className="border-t border-violet/15 align-top">
+                  <td className="py-1 pr-2"><b className="font-semibold">{p.name}</b><span className="block text-muted">{it.spot}{it.scent ? ` · пахнет: ${it.scent}` : ""}</span></td>
+                  <td className="whitespace-nowrap py-1 pr-2 tabular">≈ {it.amount} {it.unit}</td>
+                  <td className="py-1">{it.closes.length ? monthsText(it.closes) : <span className="text-muted">цветёт {monthsText(p.bloom)}</span>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <p className="mt-1.5 text-xs text-muted">Итого ≈ {amountText(items)}. Объёмы примерные, перед посадкой точку проверяют на месте.</p>
         {r.replace && <p className="mt-1 text-muted">При плановой замене тополя и карагачи заменить на липу или софору.</p>}
       </div>
       <div className="rounded-lg border border-pollen/40 bg-pollen-soft/40 p-3">
@@ -92,9 +101,20 @@ function RecSolution({ r, recs, model, stats, meta }: { r: Recommendation; recs:
           {scented.length
             ? <>Точка — ароматный маячок: {scented.map((p) => p.name.toLowerCase()).join(", ")} {scented.length > 1 ? "пахнут сильно и тянут" : "пахнет сильно и тянет"} пчёл с улицы.</>
             : <>Добавьте к посадке чабрец или иссоп бордюром — сделаете точку ароматным маячком.</>}
-          {next && <> Следующий маячок — точка №{next.i}, ≈ {next.m} м к {next.dir}у{next.m <= BEE_REACH ? ": пчела долетит, маршрут не рвётся." : `: дальше ${BEE_REACH} м, между ними нужен ещё маячок.`}</>}
           {" "}Пахнут только сами цветы, никаких приманок для роя.
         </p>
+        {legs.length > 0 && (
+          <ul className="mt-1.5 space-y-1 text-muted">
+            {legs.map((l) => (
+              <li key={`${l.from}-${l.to}`}>
+                Сосед по маршруту — точка №{l.other}, ≈ {l.m} м к {l.dir}у:{" "}
+                {l.gap
+                  ? <>дальше {BEE_REACH} м, между ними {l.bridges.length} {plural(l.bridges.length, ["маячок-мостик", "маячка-мостика", "маячков-мостиков"])}.</>
+                  : <span className="text-fed-ink">пчела долетит.</span>}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
       {after != null && (
         <p><b>Результат:</b> корм по сезону <b className="tabular">{fed} → {after} из {SEASON.length}</b> месяцев.</p>
@@ -165,6 +185,7 @@ export function DistrictView({ district, base, month, recs, onRec, coverage, gro
           : <>Зимой пчёлы не летают. Голые лиственные деревья показаны контуром: видно, где весной первыми дадут корм ива, урюк и крокусы.</>}
       </p>
       <Legend />
+      <RouteSummary recs={recs} />
       <div>
         <h2 className="font-sans text-sm font-bold">Решения: где и что сажать</h2>
         <p className="mb-2 mt-0.5 text-xs text-muted">Нажмите на точку — откроется разбор: почему здесь, что сделать, ароматный маршрут и результат. Пчёлы на карте летают по этому маршруту.</p>
@@ -194,6 +215,30 @@ export function DistrictView({ district, base, month, recs, onRec, coverage, gro
   );
 }
 
+/** Ароматный маршрут целиком: сколько точек, длина, где рвётся и в какие месяцы на нём есть корм. */
+function RouteSummary({ recs }: { recs: Recommendation[] }) {
+  if (recs.length < 2) return null;
+  const r = scentRoute(recs);
+  return (
+    <section aria-labelledby="route-h" className="rounded-lg border border-pollen/40 bg-pollen-soft/40 p-3 text-sm">
+      <h2 id="route-h" className="font-sans text-sm font-bold">Ароматный маршрут пчёл</h2>
+      <p className="mt-1 text-muted">Точки посадки соединены по порядку: {r.order.map((i) => `№${i}`).join(" → ")}. Пахнут сами цветы (шалфей, чабрец, иссоп, липа, акация), без приманок.</p>
+      <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+        <dt className="text-muted">Точек на маршруте</dt><dd className="m-0 tabular">{r.order.length}, ароматных {r.scented}</dd>
+        <dt className="text-muted">Длина</dt><dd className="m-0 tabular">≈ {(r.length / 1000).toFixed(1).replace(".", ",")} км</dd>
+        <dt className="text-muted">Маячков-мостиков</dt><dd className="m-0 tabular">{r.bridgesNeeded}</dd>
+        <dt className="text-muted">Корм на маршруте</dt><dd className="m-0">{monthsText(r.months)}</dd>
+      </dl>
+      {r.gaps > 0 && (
+        <p className="mt-2 text-xs text-muted">
+          Пчела летает за кормом на {BEE_REACH} м, а большие точки стоят дальше друг от друга. Поэтому между ними ставим {r.bridgesNeeded} {plural(r.bridgesNeeded, ["маячок-мостик", "маячка-мостика", "маячков-мостиков"])}: клумба чабреца или иссопа 2–3 м² у подъезда или на газоне. С ними шаг маршрута не больше {BEE_REACH} м.
+        </p>
+      )}
+      {r.emptyMonths.length > 0 && <p className="mt-1 text-xs text-muted">В {r.emptyMonths.map((m) => MONTH_IN[m]).join(", ")} на маршруте ничего не цветёт: весной пчёл кормят цветущие деревья (ива, урюк, яблоня), а маршрут закрывает лето и осень.</p>}
+    </section>
+  );
+}
+
 export function Legend() {
   return (
     <div className="space-y-2 text-xs text-muted">
@@ -210,6 +255,7 @@ export function Legend() {
           <li key={l} className="flex items-center gap-1.5"><i className={`rounded-full ${v >= 2 ? "size-3" : "size-2.5"}`} style={{ background: `var(--t${v})` }} aria-hidden />{l}</li>
         ))}
         <li className="flex items-center gap-1.5"><i className="size-2.5 rounded-full opacity-50" style={{ background: "var(--muted)" }} aria-hidden />вид не определён</li>
+        <li className="flex items-center gap-1.5"><i className="size-2.5 rounded-full border-[1.5px] border-surface" style={{ background: "var(--violet)" }} aria-hidden />вид подтвердили жители по фото</li>
       </ul>
     </div>
   );
@@ -243,7 +289,7 @@ export function DetailView({ sel, meta, recs, model, stats, plantings, month, gr
     return (
       <div className="space-y-3 text-sm">
         <PlantPhoto id={t.s} alt={sp.name} sizes="(min-width:1024px) 360px, 100vw" className="-mx-4 -mt-1 aspect-video sm:-mx-5" />
-        <p className="eyebrow text-violet">Дерево · вид подтверждён</p>
+        <p className="eyebrow text-violet">Дерево · {t.src & 8 ? "вид подтверждён жителями" : "вид подтверждён"}</p>
         <h2 className="font-display text-lg font-medium sm:text-xl">{sp.name}</h2>
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
           <Row k="Польза для пчёл"><ValueBadge v={sp.value} /></Row>

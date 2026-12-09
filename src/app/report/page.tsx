@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 };
 
 export default function ReportPage() {
-  const { facts, zones } = reportData(null);
-  const initial = templateReport(facts, zones);
+  const { facts, zones, route } = reportData(null);
+  const initial = templateReport(facts, zones, route);
   const s = getSummary();
   return (
     <div className="wrap-page pb-8 pt-8 sm:pt-12">

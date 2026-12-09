@@ -31,9 +31,9 @@ export async function POST(req: Request) {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return Response.json({ error: "Некорректный запрос." }, { status: 400 });
   const body = raw as { zones?: unknown };
   const want = Array.isArray(body.zones) ? body.zones.map(Number).filter(Number.isInteger) : null;
-  const { facts, zones } = reportData(want);
+  const { facts, zones, route } = reportData(want);
   if (!zones.length) return Response.json({ error: "Выберите хотя бы одну зону." }, { status: 400 });
-  const base = templateReport(facts, zones);
+  const base = templateReport(facts, zones, route);
 
   if (!hasGeminiKey()) return Response.json(base);
 

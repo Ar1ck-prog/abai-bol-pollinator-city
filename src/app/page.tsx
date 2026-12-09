@@ -284,7 +284,7 @@ export default function Home() {
               </ul>
             </div>
             <div>
-              <h3 className="font-mono text-[12px] font-normal uppercase tracking-[0.18em] text-white/70">На что потратить</h3>
+              <h3 className="font-mono text-[12px] font-normal uppercase tracking-[0.18em] text-white/70">На что потратить · планируем</h3>
               <ul className="stagger glass mt-3 divide-y divide-white/10 px-5">
                 {SHOP.map((it, i) => (
                   <li key={it.id} className="flex items-baseline justify-between gap-4 py-2.5" style={vars({ "--i": i })}>
@@ -293,6 +293,7 @@ export default function Home() {
                   </li>
                 ))}
               </ul>
+              <p className="mt-2 text-sm text-white/60">Партнёров пока нет: договоримся с ними после пилота с акиматом. В демо баллы считаются по-настоящему.</p>
             </div>
           </div>
           <div className="mt-7 flex flex-wrap gap-3">

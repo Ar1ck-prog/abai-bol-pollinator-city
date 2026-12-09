@@ -5,6 +5,7 @@ import type { ExpressionSpecification, GeoJSONSource, Map as MLMap } from "mapli
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
 import { heatClass, toLL, type CellStats, type Corridors, type Planting, type Recommendation } from "@/lib/model";
+import { scentRoute } from "@/lib/plan";
 import { PLANT_BY_ID, SPECIES_KEYS, TREE_SPECIES, monthsText, seasonOf } from "@/lib/species";
 import type { MapBoot } from "@/lib/boot";
 import type { DistrictData } from "@/lib/district.client";
@@ -470,14 +471,8 @@ export class MapController {
     this.bees.forEach((b) => b.mk.remove());
     this.bees = [];
     if (this.opts.passive || this.recs.length < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // маршрут: от точки №1 каждый раз к ближайшей ещё не пройденной
-    const left = this.recs.slice(1), route = [this.recs[0]];
-    while (left.length) {
-      const cur = route[route.length - 1];
-      let k = 0;
-      left.forEach((r, i) => { if (Math.hypot(r.x - cur.x, r.y - cur.y) < Math.hypot(left[k].x - cur.x, left[k].y - cur.y)) k = i; });
-      route.push(left.splice(k, 1)[0]);
-    }
+    // тот же ароматный маршрут, что в панели: от точки №1 каждый раз к ближайшей
+    const route = scentRoute(this.recs).order.map((i) => this.recs.find((r) => r.index === i)!);
     const now = performance.now();
     for (let i = 0; i + 1 < route.length; i++) {
       const a = route[i], b = route[i + 1];

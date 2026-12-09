@@ -4,8 +4,9 @@ import { useState } from "react";
 import { MonthStrip } from "../MonthStrip";
 import { IconDownload, IconSpark } from "../icons";
 import { btn } from "../ui";
-import type { ReportDoc } from "@/lib/report";
-import { PLANT_BY_ID, monthsText } from "@/lib/species";
+import { PLACE_LABEL } from "@/lib/plan";
+import { planTotals, type ReportDoc } from "@/lib/report";
+import { KIND_LABEL, PLANT_BY_ID, monthsText, plural } from "@/lib/species";
 
 type Zone = { index: number; short: string; closed: number[]; plants: string[] };
 
@@ -95,12 +96,44 @@ export function ReportApp({ initial, zones }: { initial: ReportDoc; zones: Zone[
                 <p className="font-semibold"><span className="font-mono text-violet">№{z.index}</span> Посадка {z.place}</p>
                 <a href={`/map?zone=${z.index}`} className="no-print text-sm text-muted underline underline-offset-4 hover:text-ink">на карте</a>
               </div>
-              <p className="mt-1 text-sm">{z.plants.map((id) => PLANT_BY_ID[id]?.name).join(", ")}</p>
+              <p className="mt-1 text-sm"><b>{PLACE_LABEL[z.placeType]}:</b> {z.items.map((it) => `${PLANT_BY_ID[it.plantId]?.name.toLowerCase()} ≈ ${it.amount} ${it.unit} (${it.spot})`).join("; ")}.</p>
               <div className="mt-2 max-w-md"><MonthStrip on={z.closed} gaps={z.gaps} label={`Точка ${z.index}: закрываемые месяцы`} /></div>
               <p className="mt-2 text-sm text-muted">{z.why}</p>
             </li>
           ))}
         </ol>
+
+        <h3 className="mt-8 font-sans text-base font-bold">Сводный план посадок</h3>
+        <table className="mt-3 w-full text-left text-sm">
+          <thead className="text-xs text-muted"><tr><th className="py-1.5 pr-3 font-normal">Растение</th><th className="py-1.5 pr-3 font-normal">Вид посадки</th><th className="py-1.5 pr-3 font-normal">Цветёт</th><th className="py-1.5 pr-3 text-right font-normal">Всего ≈</th><th className="py-1.5 font-normal">Точки</th></tr></thead>
+          <tbody>
+            {planTotals(doc.zones).map((row) => {
+              const p = PLANT_BY_ID[row.plantId];
+              return (
+                <tr key={row.plantId} className="border-t border-line align-top">
+                  <td className="py-1.5 pr-3 font-semibold">{p?.name}</td>
+                  <td className="py-1.5 pr-3">{p ? KIND_LABEL[p.kind] : ""}</td>
+                  <td className="py-1.5 pr-3">{p ? monthsText(p.bloom) : ""}</td>
+                  <td className="whitespace-nowrap py-1.5 pr-3 text-right tabular">{row.amount} {row.unit}</td>
+                  <td className="py-1.5 font-mono text-xs">{row.points.map((i) => `№${i}`).join(", ")}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <p className="mt-2 text-xs text-muted">Объёмы примерные: деревья в штуках, клумбы и газоны в м², по типу места (полоса вдоль дороги, поляна в парке, клумба во дворе).</p>
+        {doc.route && doc.route.order.length > 1 && (
+          <>
+            <h3 className="mt-8 font-sans text-base font-bold">Ароматный маршрут</h3>
+            <p className="mt-2">
+              Точки соединены по порядку {doc.route.order.map((i) => `№${i}`).join(" → ")}, длина ≈ {(doc.route.length / 1000).toFixed(1).replace(".", ",")} км, ароматных точек {doc.route.scented}. Корм на маршруте: {monthsText(doc.route.months)}.
+              {doc.route.gaps > 0
+                ? ` Пчела летает за кормом на 300 м, поэтому между точками нужно ${doc.route.bridgesNeeded} ${plural(doc.route.bridgesNeeded, ["маячок-мостик", "маячка-мостика", "маячков-мостиков"])}: клумба чабреца или иссопа 2–3 м². С ними шаг маршрута не больше 300 м.`
+                : " Все отрезки не длиннее 300 м: пчела долетает от точки к точке."}
+              {" "}Аромат дают сами цветы, без искусственных приманок.
+            </p>
+          </>
+        )}
 
         <h3 className="mt-8 font-sans text-base font-bold">Ожидаемый эффект</h3>
         <p className="mt-2">{doc.effect}</p>

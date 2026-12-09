@@ -5,7 +5,9 @@ import { almatyMonth, sniffImage } from "../src/lib/ingest";
 import { PLANTS, monthsText } from "../src/lib/plants";
 import { checkDuplicate, pointsFor, RULES } from "../src/lib/points";
 import { dedupe } from "../src/lib/observations";
+import { amountText, placeType, planItems, routeGeoJSON, scentRoute } from "../src/lib/plan";
 import { recommend } from "../src/lib/recommend";
+import { PLANT_BY_ID as SPECIES_PLANT } from "../src/lib/species";
 import { normalizeScan } from "../src/lib/scan";
 import { clean } from "../src/lib/vision";
 import { cellIds, computeZones, statsFor, FULL_FOOD } from "../src/lib/zones";
@@ -132,6 +134,38 @@ test("наблюдения: одно дерево с десяти фото — �
   assert.equal(dedupe(rows).length, 1);
   const two = [{ photo_id: "a", plant_id: "lipa", lat: 43.258, lng: 76.95 }, { photo_id: "a", plant_id: "lipa", lat: 43.258, lng: 76.95 }];
   assert.equal(dedupe([...two, ...rows]).length, 2, "две липы на одном фото остаются двумя");
+});
+
+test("ароматный маршрут: порядок, разрывы и маячки-мостики", () => {
+  const P = (id: string) => SPECIES_PLANT[id];
+  const recs = [
+    { index: 1, x: 0, y: 0, plants: [P("shalfey")] },
+    { index: 2, x: 1000, y: 0, plants: [P("astra")] },
+    { index: 3, x: 250, y: 0, plants: [P("lipa")] },
+  ];
+  const r = scentRoute(recs);
+  assert.deepEqual(r.order, [1, 3, 2], "от №1 к ближайшей");
+  assert.equal(r.length, 1000);
+  assert.equal(r.gaps, 1, "750 м пчела не перелетит, 250 м — да");
+  assert.equal(r.bridgesNeeded, 2, "750 м → два маячка, шаг 250 м");
+  assert.ok(r.legs[1].bridges.every(([x]) => x > 250 && x < 1000));
+  assert.equal(r.scented, 2, "шалфей и липа пахнут, астра нет");
+  assert.deepEqual(r.emptyMonths, [3, 4, 5], "весной на маршруте ничего не цветёт");
+  const gj = routeGeoJSON({ origin: [76.9, 43.26], mPerDeg: [81000, 111000] } as never, recs, r);
+  assert.equal(gj.features.filter((f) => f.properties.kind === "leg").length, 2);
+  assert.equal(gj.features.filter((f) => f.properties.kind === "bridge").length, 2);
+  assert.equal(scentRoute([]).order.length, 0);
+});
+
+test("план точки: объёмы по типу места, закрываемые месяцы", () => {
+  assert.equal(placeType({ road: 55, park: 3 }), "road", "дорога важнее парка");
+  assert.equal(placeType({ road: 10, park: 3 }), "park");
+  assert.equal(placeType({ road: 10, park: -1 }), "yard");
+  const it = planItems([SPECIES_PLANT["lipa"], SPECIES_PLANT["issop"]], [8, 9, 10], "yard");
+  assert.deepEqual(it.map((i) => [i.amount, i.unit]), [[2, "шт."], [15, "м²"]]);
+  assert.deepEqual(it[0].closes, [], "липа цветёт в июне–июле, пустые месяцы не закрывает");
+  assert.deepEqual(it[1].closes, [8, 9]);
+  assert.equal(amountText(it), "2 дер. и 15 м²");
 });
 
 console.log(`\n${n} проверок пройдено`);

@@ -1,5 +1,19 @@
 // Отчёт для акимата. Цифры и адреса всегда из данных района, ИИ пишет только связный текст.
+import type { PlaceType, PlanItem, ScentRoute } from "./plan";
 import { MONTH_IN, PLANT_BY_ID, monthsInText, monthsText, type Month } from "./species";
+
+/** Сводный план по району: сколько каждого растения на все выбранные точки. */
+export function planTotals(zones: Pick<ReportZone, "index" | "items">[]) {
+  const by = new Map<string, { plantId: string; amount: number; unit: PlanItem["unit"]; points: number[] }>();
+  for (const z of zones) for (const it of z.items) {
+    const row = by.get(it.plantId) ?? { plantId: it.plantId, amount: 0, unit: it.unit, points: [] };
+    row.amount += it.amount;
+    row.points.push(z.index);
+    by.set(it.plantId, row);
+  }
+  // сначала деревья, потом клумбы и газоны, внутри — по объёму
+  return [...by.values()].sort((a, b) => (a.unit === b.unit ? b.amount - a.amount : a.unit === "шт." ? -1 : 1));
+}
 
 export interface ReportZone {
   index: number;
@@ -11,6 +25,9 @@ export interface ReportZone {
   replace: boolean;
   green: number;
   useful: number;
+  /** тип места и объёмы посадки — для сводного плана */
+  placeType: PlaceType;
+  items: PlanItem[];
 }
 
 export interface ReportFacts {
@@ -36,6 +53,8 @@ export interface ReportDoc {
   effect: string;
   steps: string[];
   caveat: string;
+  /** ароматный маршрут между выбранными точками */
+  route?: Pick<ScentRoute, "order" | "length" | "gaps" | "bridgesNeeded" | "scented" | "months">;
 }
 
 export const CAVEAT =
@@ -53,7 +72,7 @@ export function factsList(f: ReportFacts) {
 }
 
 /** Шаблонный отчёт: работает без ИИ, на тех же данных. */
-export function templateReport(f: ReportFacts, zones: ReportZone[]): ReportDoc {
+export function templateReport(f: ReportFacts, zones: ReportZone[], route?: ScentRoute): ReportDoc {
   const names = (z: ReportZone) => z.plants.map((id) => PLANT_BY_ID[id]?.name ?? id);
   return {
     mode: "template",
@@ -73,5 +92,6 @@ export function templateReport(f: ReportFacts, zones: ReportZone[]): ReportDoc {
       "Подключить жителей: фото дворов через Hungry Bee уточнят карту видов к осени.",
     ],
     caveat: CAVEAT,
+    route: route && { order: route.order, length: route.length, gaps: route.gaps, bridgesNeeded: route.bridgesNeeded, scented: route.scented, months: route.months },
   };
 }

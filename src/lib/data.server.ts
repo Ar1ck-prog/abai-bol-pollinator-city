@@ -2,6 +2,7 @@ import "server-only";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { MapBoot } from "./boot";
+import { placeType, planItems, scentRoute } from "./plan";
 import type { ReportFacts, ReportZone } from "./report";
 import { SEASON, TREE_SPECIES } from "./species";
 import {
@@ -192,9 +193,15 @@ export function reportData(want: number[] | null) {
     reachAfter: computeCorridors(d.cells, after, plantings, s.hungryMonth, d.stats).reach,
     coverage: s.coverage, coverageAfter: forageCoverage(d.cells, after),
   };
-  const zones: ReportZone[] = picked.map((r) => ({
-    index: r.index, place: r.place, plants: r.plants, gaps: r.gaps, closed: r.closed,
-    hungry: r.hungry, replace: r.replace, green: r.green, useful: r.useful,
-  }));
-  return { facts, zones };
+  const zones: ReportZone[] = picked.map((r) => {
+    const full = d.recs.find((x) => x.index === r.index)!;
+    const pt = placeType(d.cells[r.cell]);
+    return {
+      index: r.index, place: r.place, plants: r.plants, gaps: r.gaps, closed: r.closed,
+      hungry: r.hungry, replace: r.replace, green: r.green, useful: r.useful,
+      placeType: pt, items: planItems(full.plants, r.gaps, pt),
+    };
+  });
+  const route = scentRoute(d.recs.filter((r) => picked.some((p) => p.index === r.index)));
+  return { facts, zones, route };
 }
