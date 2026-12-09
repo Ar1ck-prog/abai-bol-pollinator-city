@@ -35,7 +35,8 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [month, setMonth] = useState(8);
-  const [layers, setLayers] = useState<Set<LayerKey>>(() => new Set(["heat", "trees", "citizen", "recs", "corridors"]));
+  // фиолетовые коридоры по умолчанию скрыты: связь точек показывает янтарный ароматный маршрут
+  const [layers, setLayers] = useState<Set<LayerKey>>(() => new Set(["heat", "trees", "citizen", "recs"]));
   const [sel, setSel] = useState<Selection>(null);
   const [tab, setTab] = useState<Tab>("district");
   const [snap, setSnap] = useState<Snap>("peek");
@@ -198,7 +199,7 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
     // показываем самый голодный месяц, который закрывает посадка
     const m = [9, 10, 8, 7, 3].find((x) => r.closed.includes(x as never)) ?? r.closed[0];
     if (m) setMonth(m);
-    say(`Точка ${i}: +${r.closed.length} мес. корма. Сетка и коридоры пересчитаны.`);
+    say(`Точка ${i}: +${r.closed.length} мес. корма. Карта пересчитана.`);
   };
   const share = async (i: number) => {
     const url = `${window.location.origin}/zone/${i}`;

@@ -1,8 +1,8 @@
 "use client";
 
-// Интро главной: живое видео по кругу, одна фраза и кнопка «Войти». «Войти» включает гул пчёл
-// (синтезируется в браузере, аудиофайлов нет) и впускает на сайт. Потом звук выключается кнопкой
-// в углу. Интро показывается один раз за сессию.
+// Интро главной: город с высоты, название, одна фраза и кнопка «Войти» — всё за ~1,5 секунды.
+// «Войти» включает спокойную музыку (синтезируется в браузере, аудиофайлов нет) и впускает на сайт.
+// Потом звук выключается кнопкой в углу. Интро показывается один раз за сессию.
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Hum } from "@/components/intro/hum";
 import { Logo } from "@/components/icons";
@@ -30,14 +30,13 @@ export function SiteIntro() {
     setRising(true);
     loopRef.current?.play().catch(() => {});
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    riseT.current = setTimeout(() => setLanded(true), reduced ? 0 : 1100);
+    riseT.current = setTimeout(() => setLanded(true), reduced ? 0 : 350);
   }, []);
   useEffect(() => () => { if (riseT.current) clearTimeout(riseT.current); }, []);
 
-  // «меньше движения» — сразу экран входа; если клип не загрузился — не ждём дольше 9 с
+  // короткое интро: город раскрывается сразу, без долгого подлёта
   useEffect(() => {
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const t = setTimeout(land, reduced ? 0 : 9000);
+    const t = setTimeout(land, 0);
     return () => clearTimeout(t);
   }, [land]);
 
@@ -56,7 +55,7 @@ export function SiteIntro() {
 
   useEffect(() => {
     if (!landed) return;
-    const t = setTimeout(() => enterRef.current?.focus({ preventScroll: true }), 2600);
+    const t = setTimeout(() => enterRef.current?.focus({ preventScroll: true }), 1200);
     return () => clearTimeout(t);
   }, [landed]);
 
@@ -85,7 +84,7 @@ export function SiteIntro() {
     return () => removeEventListener("keydown", onKey);
   }, [phase, enter]);
 
-  // вкладка скрыта — тишина; вернулись — гул снова
+  // вкладка скрыта — тишина; вернулись — музыка снова
   useEffect(() => {
     if (!sound) return;
     const onVis = () => { if (document.hidden) hum?.stop(); else { hum?.start(); hum?.level(LEVEL); } };
@@ -106,39 +105,28 @@ export function SiteIntro() {
             <source src="/video/web/aerial-city-m.mp4" media="(max-width: 767px)" type="video/mp4" />
             <source src="/video/web/aerial-city.mp4" type="video/mp4" />
           </video>
-          {/* сверху — подлёт: пчела прилетает и садится, затем клип гаснет */}
-          <video className="intro-approach absolute inset-0 h-full w-full object-cover" poster="/video/web/posters/intro-approach.jpg"
-            autoPlay muted playsInline preload="auto" aria-hidden onEnded={land} onError={land}>
-            <source src="/video/web/intro-approach-m.mp4" media="(max-width: 767px)" type="video/mp4" />
-            <source src="/video/web/intro-approach.mp4" type="video/mp4" />
-          </video>
           {/* виньетка: текст читается на любом кадре; темнеет, когда появляется фраза */}
           <div aria-hidden className="intro-shade absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_45%,rgba(11,19,15,.25)_0%,rgba(11,19,15,.7)_70%,rgba(11,19,15,.92)_100%)]" />
 
-          {!rising && (
-            <button type="button" onClick={land} className="ctl-glass absolute right-4 top-[calc(16px+env(safe-area-inset-top))] z-10 inline-flex min-h-11 items-center rounded-full px-5 text-sm font-medium">
-              Пропустить
-            </button>
-          )}
 
           <div className="intro-content relative flex h-full flex-col items-center justify-center px-5 text-center" inert={!landed}>
             <Logo size={56} className="intro-hex text-honey" style={{ animationDelay: "0.1s", "--pollen": "currentColor" } as React.CSSProperties} />
             <h1 id="intro-phrase" aria-label={`${TITLE}. ${PHRASE.join(" ")}`} className="mt-5 whitespace-nowrap text-[2.5rem] font-semibold leading-none tracking-[-0.01em] sm:text-[5.5rem] lg:text-[7.5rem]">
               {TITLE.split("").map((ch, i) => (
-                <span key={i} aria-hidden className={`intro-letter ${i >= 7 ? "italic text-honey" : ""}`} style={{ animationDelay: `${0.25 + i * 0.05}s` }}>{ch === " " ? " " : ch}</span>
+                <span key={i} aria-hidden className={`intro-letter ${i >= 7 ? "italic text-honey" : ""}`} style={{ animationDelay: `${0.1 + i * 0.03}s` }}>{ch === " " ? " " : ch}</span>
               ))}
             </h1>
-            <span aria-hidden className="intro-rule mt-6 block h-px w-40 bg-gradient-to-r from-transparent via-[#f2b632] to-transparent sm:w-64" style={{ animationDelay: "1s" }} />
+            <span aria-hidden className="intro-rule mt-6 block h-px w-40 bg-gradient-to-r from-transparent via-[#f2b632] to-transparent sm:w-64" style={{ animationDelay: "0.45s" }} />
             <p aria-hidden className="mt-6 max-w-[22ch] text-[1.35rem] font-medium leading-snug text-white/90 [text-wrap:balance] sm:text-[1.9rem]">
               {PHRASE.map((w, i) => (
                 <Fragment key={i}>
                   <span className="intro-word">
-                    <span className={i >= 4 ? "italic text-honey" : ""} style={{ animationDelay: `${1.15 + i * 0.08}s` }}>{w}</span>
+                    <span className={i >= 4 ? "italic text-honey" : ""} style={{ animationDelay: `${0.5 + i * 0.05}s` }}>{w}</span>
                   </span>{i < PHRASE.length - 1 ? " " : ""}
                 </Fragment>
               ))}
             </p>
-            <div className="intro-fade mt-10 flex flex-wrap items-center justify-center gap-3" style={{ animationDelay: "1.9s" }}>
+            <div className="intro-fade mt-10 flex flex-wrap items-center justify-center gap-3" style={{ animationDelay: "0.9s" }}>
               <button ref={enterRef} type="button" onClick={() => enter(true)}
                 className="btn-honey min-h-14 px-8 text-[17px] shadow-[0_10px_40px_-10px_rgba(242,182,50,.7)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
                 <SoundIcon on /> Войти
@@ -149,14 +137,14 @@ export function SiteIntro() {
               </button>
             </div>
           </div>
-          <p className="intro-fade absolute inset-x-0 bottom-6 px-16 text-center text-[12px] text-white/55" style={{ animationDelay: "2.4s" }}>
-            Наденьте наушники — услышите город так, как слышит его пчела
+          <p className="intro-fade absolute inset-x-0 bottom-6 px-16 text-center text-[12px] text-white/55" style={{ animationDelay: "1.2s" }}>
+            Со звуком — тихая спокойная музыка
           </p>
         </div>
       )}
 
       {phase === "gone" && (
-        <button type="button" onClick={sound ? soundOff : soundOn} aria-pressed={sound} aria-label={sound ? "Выключить гул пчёл" : "Включить гул пчёл"}
+        <button type="button" onClick={sound ? soundOff : soundOn} aria-pressed={sound} aria-label={sound ? "Выключить музыку" : "Включить музыку"}
           className="ctl-glass no-print fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-4 z-40 grid size-12 place-items-center rounded-full !text-honey lg:bottom-6 lg:left-6">
           <SoundIcon on={sound} />
         </button>

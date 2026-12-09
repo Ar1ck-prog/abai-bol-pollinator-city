@@ -101,7 +101,7 @@ export class MapController {
   private month: number;
   private stats: CellStats[] | null = null;
   private active: "a" | "b" = "a";
-  private layers = new Set<LayerKey>(["heat", "trees", "citizen", "recs", "corridors"]);
+  private layers = new Set<LayerKey>(["heat", "trees", "citizen", "recs"]);
   private recMarkers: maplibregl.Marker[] = [];
   private plantMarkers = new Map<string, maplibregl.Marker>();
   private recs: Recommendation[] = [];

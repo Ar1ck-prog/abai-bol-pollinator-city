@@ -448,7 +448,7 @@ export function SimView({ plantId, setPlantId, placing, setPlacing, plantings, c
         <Stat label="Отдельных сетей корма" a={corrBase.networks} b={corr.networks} unit="" />
       </div>
       <p className="text-xs text-muted">
-        Связность: доля зелёных ячеек, откуда пчела в {MONTH_IN[corrMonth]} долетает до корма не дальше 300 м. Фиолетовые линии на карте: коридоры между посадками (до 600 м). Как считается, на странице <Link href="/how#corridors" className="underline underline-offset-2">«Как работает»</Link>.
+        Связность: доля зелёных ячеек, откуда пчела в {MONTH_IN[corrMonth]} долетает до корма не дальше 300 м. Коридоры между посадками (до 600 м) можно включить в «Слоях». Как считается, на странице <Link href="/how#corridors" className="underline underline-offset-2">«Как работает»</Link>.
       </p>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={onAllRecs} className={btn("ink", "sm")}>Посадить все 8 рекомендаций</button>
