@@ -4,11 +4,22 @@ import { MapWarmup } from "@/components/map/MapWarmup";
 import { getDistrict, getSummary } from "@/lib/data.server";
 import { toLL } from "@/lib/model";
 import { scentRoute } from "@/lib/plan";
-import { MONTH_SHORT, PLANTS } from "@/lib/species";
+import { MONTH_FULL, MONTH_IN, MONTH_SHORT, PLANTS } from "@/lib/species";
+import { IconCheck, IconFlower, IconMap, IconScan } from "@/components/icons";
 import "./home.css";
 
 // Главная (стиль 2026): заголовок по центру и окно отчёта, год пчелы по месяцам, живая карта,
 // как считается карта, скан, что посадить, вопросы. Все числа — из данных района.
+
+// иконка маршрута: две точки и тропа между ними
+const IconBeeRoute = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden>
+    <circle cx="5" cy="18" r="2.5" /><circle cx="19" cy="6" r="2.5" /><path d="M7 16.5c3-1 2-6 5-7s4 1 5-1.5" strokeDasharray="2 3" />
+  </svg>
+);
+
+// «с августа»: родительный падеж названия месяца
+const fromMonth = (m: number) => MONTH_FULL[m].replace(/[ьй]$/, "я").replace(/([^яь])$/, "$1а");
 
 const Arrow = () => (
   <svg className="hb-arrow" viewBox="0 0 12 12" aria-hidden><path d="M1 6h8M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -85,6 +96,51 @@ export default function Home() {
         </div>
       </section>
 
+      {/* 1б. Решение в 4 шагах: то же, что в питче (issue #10). Каждый шаг ведёт туда, где его видно */}
+      <section className="hb-steps-sec" aria-labelledby="steps-h">
+        <div className="hb-wrap">
+          <h2 id="steps-h" className="hb-steps-h">Как работает решение</h2>
+          <ol className="hb-steps">
+            <li>
+              <Link href="/map" className="hb-step">
+                <span className="hb-step__i" aria-hidden><IconMap size={22} /></span>
+                <span className="hb-step__n">1</span>
+                <b>Находим голодные улицы</b>
+                <span>где с {fromMonth(gapA)} по {MONTH_FULL[gapB]} пчёлам нечего есть</span>
+              </Link>
+            </li>
+            <li>
+              <Link href="/map?zone=1" className="hb-step">
+                <span className="hb-step__i" aria-hidden><IconFlower size={22} /></span>
+                <span className="hb-step__n">2</span>
+                <b>Говорим, что сажать</b>
+                <span>какие медоносы, сколько штук и м² для каждой из {points.length} точек</span>
+              </Link>
+            </li>
+            <li>
+              <Link href="/map" className="hb-step">
+                <span className="hb-step__i" aria-hidden><IconBeeRoute /></span>
+                <span className="hb-step__n">3</span>
+                <b>Прокладываем ароматный маршрут</b>
+                <span>{km} км от точки к точке: пчела летит на запах цветов, шаг не больше 300 м</span>
+              </Link>
+            </li>
+            <li>
+              <Link href="/scan" className="hb-step">
+                <span className="hb-step__i" aria-hidden><IconScan size={22} /></span>
+                <span className="hb-step__n">4</span>
+                <b>Жители получают баллы</b>
+                <span>за фото деревьев: ИИ определяет вид и уточняет карту</span>
+              </Link>
+            </li>
+          </ol>
+          <p className="hb-steps-res">
+            <IconCheck size={18} aria-hidden />
+            <span>Итог: в {MONTH_IN[s.hungryMonth]} пчела находит корм из <b>{s.reachBefore} %</b> зелёных клеток района, после посадок — из <b>{s.reachAfter} %</b>. Для акимата это <Link className="hb-link" href="/report">готовый план посадок</Link>.</span>
+          </p>
+        </div>
+      </section>
+
       {/* 2. Год пчелы: фото центра, 12 месяцев, пустые горят */}
       <section className="hb-sec hb-gap" id="gap" aria-labelledby="gap-h">
         {/* eslint-disable-next-line @next/next/no-img-element -- фон секции */}
@@ -105,7 +161,7 @@ export default function Home() {
       <section className="hb-sec" id="app" aria-labelledby="app-h">
         <div className="hb-wrap">
           <div className="hb-head">
-            <h2 id="app-h">{points.length} точек посадки на живой карте</h2>
+            <h2 id="app-h">Ароматный маршрут: {points.length} точек на живой карте</h2>
             <p>Выберите месяц и точку. Маршрут в {km} км соединяет {points.length} клумб, а {route.bridgesNeeded} маячков-мостиков между ними держат шаг для пчелы не больше 300 метров. <Link className="hb-link" href="/map">Полная карта →</Link></p>
           </div>
           <HomeMap points={points} bridges={bridges} bloom={bloom} gaps={gaps} lengthKm={km} />

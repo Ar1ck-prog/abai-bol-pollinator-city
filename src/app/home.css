@@ -184,3 +184,29 @@
 @media (prefers-reduced-motion: reduce) {
   .hb-shot img, .hb-btn, .hb-arrow { transition: none; }
 }
+
+/* решение в 4 шагах — сразу после первого экрана */
+.hb-steps-sec { padding-block: 8px clamp(56px, 8vw, 96px); }
+.hb-steps-h { text-align: center; font-size: clamp(26px, 3vw, 38px) !important; margin-bottom: 28px; }
+.hb-steps { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
+@media (min-width: 640px) { .hb-steps { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1024px) { .hb-steps { grid-template-columns: repeat(4, 1fr); } }
+.hb-step { position: relative; display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 22px 20px 20px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--line); transition: border-color .2s, transform .18s cubic-bezier(.2,.7,.2,1); }
+.hb-step:hover { border-color: rgb(255 184 28 / .55); transform: translateY(-2px); }
+.hb-step b { font-weight: 500; font-size: 18px; line-height: 1.25; letter-spacing: -0.01em; }
+.hb-step span:last-child { color: var(--muted); font-size: 15px; line-height: 1.45; }
+.hb-step__i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: rgb(255 184 28 / .12); color: var(--pollen); margin-bottom: 6px; }
+.hb-step__n { position: absolute; top: 18px; right: 20px; font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+@media (min-width: 1024px) {
+  .hb-steps li:not(:last-child) .hb-step::after { content: ""; position: absolute; top: 40px; right: -11px; width: 10px; height: 2px; background: var(--pollen); opacity: .6; }
+}
+.hb-steps-res { display: flex; gap: 10px; align-items: flex-start; justify-content: center; margin: 24px auto 0; max-width: 72ch; text-align: center; color: var(--muted); font-size: 16px; line-height: 1.5; }
+.hb-steps-res svg { flex: none; margin-top: 3px; color: var(--pollen); }
+.hb-steps-res b { color: var(--pollen); font-weight: 500; }
+@media (max-width: 639px) {
+  .hb-step { display: grid; grid-template-columns: 44px 1fr; column-gap: 14px; row-gap: 4px; padding: 16px 40px 16px 16px; }
+  .hb-step__i { grid-row: span 2; margin: 0; }
+  .hb-step__n { top: 16px; right: 16px; }
+  .hb-step b { font-size: 17px; }
+}
