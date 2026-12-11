@@ -135,6 +135,8 @@ for (const e of rowsW.elements) {
 // площадь зелени: точки через 25 м внутри каждого полигона
 const STEP = 25;
 const greenNames = [];
+let woodTrees = 0, seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647); // повторяемый случайный разброс
 for (const e of green.elements) {
   const rs = e.type === "relation" ? rings(e) : e.geometry ? [e.geometry.map((p) => [p.lon, p.lat])] : [];
   for (const r of rs) {
@@ -150,6 +152,17 @@ for (const e of green.elements) {
     }
     // маленький сквер мельче шага сетки: считаем его по центру
     if (!hits) { const i = cellOf((a[0] + a[2]) / 2, (a[1] + a[3]) / 2); if (i >= 0) g[i] += STEP * STEP; }
+    // деревья массива — по правилу прототипа центра: одно на 600 м², не больше 400 на полигон (где: 3 — зелёный массив / парк)
+    const isWood = /^(wood|scrub)$/.test(e.tags?.natural ?? "") || /^(forest|orchard)$/.test(e.tags?.landuse ?? "") || /^(park|garden)$/.test(e.tags?.leisure ?? "");
+    if (isWood && hits) {
+      const want = Math.min(400, Math.round((hits * STEP * STEP) / 600));
+      for (let k = 0, tries = 0; k < want && tries < want * 6; tries++) {
+        const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0);
+        const [lng, lat] = toLL(x, y);
+        if (!inRing(lng, lat, r) || cellOf(lng, lat) < 0) continue;
+        pts.push([r5(lng), r5(lat), 3]); woodTrees++; k++;
+      }
+    }
     if (e.tags?.name && e.tags?.leisure === "park" && hits * STEP * STEP > 30000) greenNames.push({ n: e.tags["name:ru"] ?? e.tags.name, ll: toLL(((x0 + x1) / 2), ((y0 + y1) / 2)), ha: Math.round((hits * STEP * STEP) / 1e4) });
   }
 }
@@ -287,7 +300,7 @@ const out = {
   districtOrder: districts.map((d) => d.name),
   summary: {
     areaKm2: Math.round(cells.length * CELL * CELL / 1e6),
-    trees: totTrees, osmTrees: trees.elements.length, rowTrees,
+    trees: totTrees, osmTrees: trees.elements.length, rowTrees, woodTrees,
     greenHa: Math.round(totGreen / 1e4),
     greenCells, verified: obsIn,
     fedByMonth, gapMonths: months,
@@ -295,9 +308,22 @@ const out = {
   },
   picks: picks.map((p, k) => ({ n: k + 1, ll: p.ll, district: districts[p.d]?.name ?? null, park: nearestPark(p.ll) })),
 };
+// деревья — бинарный файл, 6 байт на точку: uint16 долгота, uint16 широта (шаг 1e-5° от угла рамки),
+// uint8 где (0 отдельное, 1 ряд, 2 GBIF, 3 массив), uint8 вид (0 — неизвестен, иначе индекс в treeSpecies + 1)
+const SPK = Object.keys(SP);
+const [bw, bs] = [out.bbox[0] - 0.001, out.bbox[1] - 0.001];
+const buf = Buffer.alloc(pts.length * 6);
+pts.forEach(([lng, lat, k, s], j) => {
+  buf.writeUInt16LE(Math.round((lng - bw) * 1e5), j * 6);
+  buf.writeUInt16LE(Math.round((lat - bs) * 1e5), j * 6 + 2);
+  buf.writeUInt8(k, j * 6 + 4);
+  buf.writeUInt8(s ? SPK.indexOf(s) + 1 : 0, j * 6 + 5);
+});
+out.trees = { origin: [bw, bs], step: 1e-5, species: SPK, count: pts.length };
 fs.writeFileSync(OUT, JSON.stringify(out));
-fs.writeFileSync("public/data/city-trees.json", JSON.stringify(pts));
-console.log(`public/data/city-trees.json: ${pts.length} точек, ${(fs.statSync("public/data/city-trees.json").size / 1024).toFixed(0)} КБ`);
+fs.writeFileSync("public/data/city-trees.bin", buf);
+if (fs.existsSync("public/data/city-trees.json")) fs.unlinkSync("public/data/city-trees.json");
+console.log(`public/data/city-trees.bin: ${pts.length} точек, ${(buf.length / 1024).toFixed(0)} КБ`);
 console.log(JSON.stringify(out.summary));
 console.log(out.districts);
 console.log(`${OUT}: ${(fs.statSync(OUT).size / 1024).toFixed(0)} КБ`);

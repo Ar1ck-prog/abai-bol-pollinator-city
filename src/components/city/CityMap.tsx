@@ -6,6 +6,7 @@ import type { ExpressionSpecification, Map as MLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import { TREE_SPECIES } from "@/lib/species";
+import { CITY_V, loadCityTrees, type CityTreesMeta } from "@/lib/city-trees";
 
 const MN = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
 const SHOWN = [3, 4, 5, 6, 7, 8, 9, 10];
@@ -16,6 +17,7 @@ interface City {
   cells: Cell[]; districtOrder: string[];
   summary: { gapMonths: number[]; fedByMonth: number[]; greenCells: number };
   picks: { n: number; ll: [number, number]; district: string | null; park: string | null }[];
+  trees: CityTreesMeta;
 }
 
 function toFC(c: City): GeoJSON.FeatureCollection {
@@ -68,7 +70,7 @@ export function CityMap({ gaps }: { gaps: number[] }) {
 
   useEffect(() => {
     let dead = false;
-    fetch("/data/city.json?v=200m-2").then((r) => r.json()).then((j: City) => { if (!dead) setCity(j); }).catch(() => setErr(true));
+    fetch(`/data/city.json?v=${CITY_V}`).then((r) => r.json()).then((j: City) => { if (!dead) setCity(j); }).catch(() => setErr(true));
     return () => { dead = true; };
   }, []);
 
@@ -92,16 +94,23 @@ export function CityMap({ gaps }: { gaps: number[] }) {
         m.addLayer({ id: "cells-hatch", type: "fill", source: "cells", filter: hatchFilter(month), minzoom: 11.5, paint: { "fill-pattern": "hatch", "fill-opacity": 0.7 } }, first);
         m.addLayer({ id: "cells-line", type: "line", source: "cells", minzoom: 12, paint: { "line-color": "#0d0d0c", "line-width": 0.5, "line-opacity": 0.5 } }, first);
         // деревья: все точки из OSM и подтверждённые виды поверх; цветущие в выбранный месяц светятся
-        fetch("/data/city-trees.json?v=200m-2").then((r) => r.json()).then((raw: [number, number, number, string?][]) => {
-          // v: 0 — вид неизвестен, 1..4 — польза для пчёл + 1; b — маска цветения
-          const pts = raw.map(([lng, lat, , s]) => {
+        // v: 0 — вид неизвестен, 1..4 — польза для пчёл + 1; b — маска цветения; w: 3 — дерево парка или леса
+        const features: GeoJSON.Feature[] = [];
+        const props = new Map<string, { v: number; b: number; w: number }>();
+        loadCityTrees(city.trees, ({ lng, lat, where, s }) => {
+          const key = `${s}:${where}`;
+          let p = props.get(key);
+          if (!p) {
             const sp = s ? TREE_SPECIES[s] : undefined;
-            return [lng, lat, sp && !sp.unknown ? sp.value + 1 : 0, sp ? sp.bloom.reduce((a, m) => a | (1 << (m - 1)), 0) : 0] as const;
-          });
+            p = { v: sp && !sp.unknown ? sp.value + 1 : 0, b: sp ? sp.bloom.reduce((a, q) => a | (1 << (q - 1)), 0) : 0, w: where };
+            props.set(key, p);
+          }
+          features.push({ type: "Feature", properties: p, geometry: { type: "Point", coordinates: [lng, lat] } });
+        }).then(() => {
           if (!m.getStyle()) return;
-          m.addSource("trees", { type: "geojson", data: { type: "FeatureCollection", features: pts.map(([lng, lat, v, b]) => ({ type: "Feature", properties: { v, b: b ?? 0 }, geometry: { type: "Point", coordinates: [lng, lat] } })) } });
+          m.addSource("trees", { type: "geojson", data: { type: "FeatureCollection", features }, maxzoom: 15, buffer: 16 });
           m.addLayer({ id: "tree-bloom", type: "circle", source: "trees", filter: ["all", [">=", ["get", "v"], 2], has("b", monthRef.current)], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 3, 16, 12], "circle-color": "#ffb81c", "circle-opacity": 0.35, "circle-blur": 0.6 } }, first);
-          m.addLayer({ id: "trees", type: "circle", source: "trees", paint: {
+          m.addLayer({ id: "trees", type: "circle", source: "trees", filter: ["any", ["!=", ["get", "w"], 3], [">=", ["zoom"], 12.5]], paint: {
             "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, ["case", [">", ["get", "v"], 0], 1.6, 0.8], 14, ["case", [">", ["get", "v"], 0], 4, 2.6], 17, ["case", [">", ["get", "v"], 0], 9, 7]],
             "circle-color": TREE_COLOR, "circle-opacity": ["case", [">", ["get", "v"], 0], 0.95, 0.7],
             "circle-stroke-color": "#0d0d0c", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 13, 0, 15, 0.8],

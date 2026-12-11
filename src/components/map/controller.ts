@@ -4,10 +4,11 @@ import * as maplibregl from "maplibre-gl";
 import type { ExpressionSpecification, GeoJSONSource, Map as MLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
-import { heatClass, toLL, type CellStats, type Corridors, type Planting, type Recommendation } from "@/lib/model";
+import { heatClass, toLL, toXY, type CellStats, type Corridors, type Planting, type Recommendation } from "@/lib/model";
 import { routeGeoJSON, scentRoute } from "@/lib/plan";
 import { PLANT_BY_ID, SPECIES_KEYS, TREE_SPECIES, monthsText, seasonOf } from "@/lib/species";
 import type { MapBoot } from "@/lib/boot";
+import { CITY_V, loadCityTrees, type CityTreesMeta } from "@/lib/city-trees";
 import type { DistrictData } from "@/lib/district.client";
 import { loadLayer } from "@/lib/district.client";
 
@@ -21,6 +22,7 @@ export type Selection =
   | { kind: "car" | "pano"; id: number; props: { n: number; g: number; f: number } }
   | { kind: "planting"; id: string }
   | { kind: "drone" }
+  | { kind: "city"; id: number; info: CityCellInfo }
   | null;
 
 export interface ControllerOptions {
@@ -59,19 +61,21 @@ const fitPadding = () => window.innerWidth >= 1024
 const HEAT_OP = 0.62;
 
 // ---------- вся Алматы: обзорная сетка 200 м вокруг детального центра (scripts/build-city.mjs) ----------
-/** Версия данных города: меняется при пересборке, чтобы браузер не взял старый файл из кэша. */
-export const CITY_V = "200m-2";
 type CityCell = [number, number, number, number, number, number, number]; // индекс, деревья, га, маска корма, наблюдений, район, зелёная
-interface CityData { origin: [number, number]; mPerDeg: [number, number]; cellM: number; cols: number; bbox: [number, number, number, number]; cells: CityCell[] }
-let cityPromise: Promise<{ city: CityData; cells: GeoJSON.FeatureCollection; trees: GeoJSON.FeatureCollection } | null> | null = null;
+export interface CityData {
+  origin: [number, number]; mPerDeg: [number, number]; cellM: number; cols: number; rows: number; bbox: [number, number, number, number];
+  cells: CityCell[]; districts: { name: string }[]; picks: { n: number; ll: [number, number]; district: string | null; park: string | null }[];
+  trees: CityTreesMeta;
+}
+/** Ячейка города для панели «Точка». food — месяцы с кормом с учётом посадок, base — без них. */
+export interface CityCellInfo { i: number; ll: [number, number]; trees: number; ha: number; verified: number; district: string | null; green: boolean; food: number; base: number }
+type CityLoaded = { city: CityData; cells: GeoJSON.FeatureCollection; trees: GeoJSON.FeatureCollection };
+let cityPromise: Promise<CityLoaded | null> | null = null;
 /** Город грузится один раз и после карты центра; ячейки и деревья внутри детального района не дублируем. */
 function loadCity(bbox: [number, number, number, number]) {
   cityPromise ??= (async () => {
     try {
-      const [city, pts] = await Promise.all([
-        fetch(`/data/city.json?v=${CITY_V}`).then((r) => r.json()) as Promise<CityData>,
-        fetch(`/data/city-trees.json?v=${CITY_V}`).then((r) => r.json()) as Promise<[number, number, number, string?][]>,
-      ]);
+      const city = await fetch(`/data/city.json?v=${CITY_V}`).then((r) => r.json()) as CityData;
       const [w, s, e, n] = bbox;
       const inCentre = (lng: number, lat: number) => lng > w && lng < e && lat > s && lat < n;
       const [lng0, lat0] = city.origin, [mx, my] = city.mPerDeg, c = city.cellM;
@@ -81,20 +85,24 @@ function loadCity(bbox: [number, number, number, number]) {
         const x = (i % city.cols) * c, y = Math.floor(i / city.cols) * c;
         const [cx, cy] = ll(x + c / 2, y + c / 2);
         if (inCentre(cx, cy)) continue;
-        cells.push({ type: "Feature", properties: { food, green }, geometry: { type: "Polygon", coordinates: [[ll(x, y), ll(x + c, y), ll(x + c, y + c), ll(x, y + c), ll(x, y)]] } });
+        cells.push({ type: "Feature", id: i, properties: { food, green }, geometry: { type: "Polygon", coordinates: [[ll(x, y), ll(x + c, y), ll(x + c, y + c), ll(x, y + c), ll(x, y)]] } });
       }
       const trees: GeoJSON.Feature[] = [];
       // свойства как у деревьев центра, чтобы панель «Точка» показывала их так же: вид, где растёт, источник
+      const props = new Map<string, Record<string, number | string>>();
       let id = 1_000_000;
-      for (const [lng, lat, ctx, s] of pts) {
-        if (inCentre(lng, lat)) continue;
-        const sp = TREE_SPECIES[s ?? "nv"] ?? TREE_SPECIES.nv;
-        trees.push({
-          type: "Feature", id: id++,
-          properties: { s: s ?? "nv", c: ctx === 1 ? 1 : 0, src: ctx === 2 ? 16 : 0, st: -1, pk: -1, val: sp.unknown ? -1 : sp.value, b: sp.bloom.reduce((a, m) => a | (1 << (m - 1)), 0), cf: sp.conifer ? 1 : 0 },
-          geometry: { type: "Point", coordinates: [lng, lat] },
-        });
-      }
+      await loadCityTrees(city.trees, ({ lng, lat, where, s }) => {
+        if (inCentre(lng, lat)) return;
+        const key = `${s ?? "nv"}:${where}`;
+        let p = props.get(key);
+        if (!p) {
+          const sp = TREE_SPECIES[s ?? "nv"] ?? TREE_SPECIES.nv;
+          // одинаковые свойства делим между точками: 230 тыс. объектов не плодят 230 тыс. копий
+          p = { s: s ?? "nv", c: where === 1 ? 1 : where === 3 ? 2 : 0, src: where === 2 ? 16 : 0, st: -1, pk: -1, val: sp.unknown ? -1 : sp.value, b: sp.bloom.reduce((a, m) => a | (1 << (m - 1)), 0), cf: sp.conifer ? 1 : 0, w: where };
+          props.set(key, p);
+        }
+        trees.push({ type: "Feature", id: id++, properties: p, geometry: { type: "Point", coordinates: [lng, lat] } });
+      });
       return { city, cells: { type: "FeatureCollection", features: cells }, trees: { type: "FeatureCollection", features: trees } };
     } catch { cityPromise = null; return null; }
   })();
@@ -227,20 +235,25 @@ export class MapController {
     map.on("click", (e) => {
       if (this.placing) { this.opts.onMapClick([e.lngLat.lng, e.lngLat.lat]); return; }
       const box: [maplibregl.PointLike, maplibregl.PointLike] = [[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]];
-      const ids = ["citizen", "trees", "city-trees", "car", "pano"].filter((l) => map.getLayer(l));
+      const ids = ["citizen", "trees", "city-trees", "city-wood", "car", "pano", "city-picks"].filter((l) => map.getLayer(l));
       const f = map.queryRenderedFeatures(box, { layers: ids })[0];
+      if (f?.layer.id === "city-picks") {
+        const [lng, lat] = (f.geometry as GeoJSON.Point).coordinates;
+        return this.selectCity(lng, lat);
+      }
       if (f) {
         const id = Number(f.id ?? f.properties?.id);
-        if (f.layer.id === "trees" || f.layer.id === "citizen" || f.layer.id === "city-trees") {
+        if (f.layer.id === "trees" || f.layer.id === "citizen" || f.layer.id === "city-trees" || f.layer.id === "city-wood") {
           const g = f.geometry as GeoJSON.Point;
           return this.opts.onSelect({ kind: "tree", id, lngLat: g.coordinates as [number, number], props: f.properties as never });
         }
         if (f.layer.id === "car" || f.layer.id === "pano") return this.opts.onSelect({ kind: f.layer.id, id, props: f.properties as never });
       }
       const cell = this.cellAt(e.lngLat.lng, e.lngLat.lat);
-      this.opts.onSelect(cell >= 0 ? { kind: "cell", id: cell } : null);
+      if (cell >= 0) return this.opts.onSelect({ kind: "cell", id: cell });
+      this.selectCity(e.lngLat.lng, e.lngLat.lat);
     });
-    for (const l of ["trees", "city-trees", "citizen", "car", "pano"]) {
+    for (const l of ["trees", "city-trees", "city-wood", "city-picks", "citizen", "car", "pano"]) {
       map.on("mouseenter", l, () => { if (!this.placing) map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", l, () => { map.getCanvas().style.cursor = this.placing ? "crosshair" : ""; });
     }
@@ -375,8 +388,13 @@ export class MapController {
     map.setMaxBounds([[w - 0.03, s - 0.02], [e + 0.03, n + 0.02]]);
     map.setMinZoom(10);
     const dark = isDark();
+    this.city = data;
+    for (const f of data.cells.features) f.properties!.base ??= f.properties!.food;
+    this.applyCityPlantings(false);
     map.addSource("city-cells", { type: "geojson", data: data.cells });
-    map.addSource("city-trees", { type: "geojson", data: data.trees });
+    // 230 тыс. точек: тайлы режем только до 15-го зума, дальше карта растягивает готовые — меньше работы воркеру
+    map.addSource("city-trees", { type: "geojson", data: data.trees, maxzoom: 15, buffer: 16 });
+    map.addSource("city-picks", { type: "geojson", data: { type: "FeatureCollection", features: data.city.picks.map((p) => ({ type: "Feature", properties: { n: p.n }, geometry: { type: "Point", coordinates: p.ll } })) } });
     // слои города кладём под слои центра: центр всегда сверху и детальнее
     map.addLayer({ id: "city-heat", type: "fill", source: "city-cells", filter: ["==", ["get", "green"], 1], paint: { "fill-color": hexA(token("--heat-0"), 0.32), "fill-opacity": HEAT_OP, "fill-antialias": false } }, "heat-a");
     map.addLayer({ id: "city-hatch", type: "fill", source: "city-cells", paint: { "fill-pattern": "hatch", "fill-opacity": 0.55 } }, "heat-a");
@@ -390,14 +408,84 @@ export class MapController {
       "circle-color": "#ffb81c", "circle-blur": 1, "circle-opacity": 0.55,
       "circle-radius": ["interpolate", ["exponential", 1.6], ["zoom"], 11, 3, 13, 6, 16, 18, 18.5, 46],
     } }, "heat-a");
-    map.addLayer({ id: "city-trees", type: "circle", source: "city-trees", paint: {
+    const treePaint = {
       "circle-color": ["match", VAL, -1, token("--muted"), 0, token("--t0"), 1, token("--t1"), 2, token("--t2"), token("--t3")],
       "circle-opacity": ["case", ["<", VAL, 0], 0.45, 1],
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, ["case", [">=", VAL, 0], 1.4, 0.5], 13, ["case", [">=", VAL, 2], 1.8, 1.3], 16, ["case", [">=", VAL, 2], 4, 3.2], 18.5, ["case", [">=", VAL, 2], 9, 7]],
       "circle-stroke-color": token("--ink"),
-    } }, "heat-a");
+    } as maplibregl.CircleLayerSpecification["paint"];
+    map.addLayer({ id: "city-trees", type: "circle", source: "city-trees", filter: ["!=", ["get", "w"], 3], paint: treePaint }, "heat-a");
+    // деревья парков и лесов (их больше всего) — только вблизи, когда их видно по одному
+    map.addLayer({ id: "city-wood", type: "circle", source: "city-trees", minzoom: 12.5, filter: ["==", ["get", "w"], 3], paint: treePaint }, "heat-a");
+    // точки посадки по городу: по две на район, там, где деревьев много, а корма нет
+    map.addLayer({ id: "city-picks", type: "circle", source: "city-picks", paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 5, 14, 9], "circle-color": "#ffb81c", "circle-opacity": 0.9,
+      "circle-stroke-color": dark ? "#1a1408" : "#fff", "circle-stroke-width": 2,
+    } }, "route");
     this.applyMonth(true);
     this.applyLayers();
+    this.renderBees();
+  }
+
+  // ---------- посадки и выбор в городе ----------
+  private city: CityLoaded | null = null;
+
+  /** Индекс ячейки города под точкой или -1. */
+  cityCellAt(lng: number, lat: number) {
+    const c = this.city?.city;
+    if (!c) return -1;
+    const x = (lng - c.origin[0]) * c.mPerDeg[0], y = (c.origin[1] - lat) * c.mPerDeg[1];
+    const col = Math.floor(x / c.cellM), row = Math.floor(y / c.cellM);
+    if (col < 0 || row < 0 || col >= c.cols || row >= c.rows) return -1;
+    return row * c.cols + col;
+  }
+
+  /** Выбрать ячейку города под точкой (вне детального центра). */
+  selectCity(lng: number, lat: number) {
+    const i = this.cityCellAt(lng, lat), info = i >= 0 ? this.cityCellInfo(i) : null;
+    this.opts.onSelect(info ? { kind: "city", id: i, info } : null);
+  }
+
+  cityCellInfo(i: number): CityCellInfo | null {
+    const d = this.city;
+    if (!d) return null;
+    const cell = d.city.cells.find((c) => c[0] === i);
+    const f = d.cells.features.find((q) => q.id === i);
+    if (!cell || !f) return null;
+    const c = d.city.cellM, [lng0, lat0] = d.city.origin, [mx, my] = d.city.mPerDeg;
+    const ll: [number, number] = [lng0 + ((i % d.city.cols) + 0.5) * c / mx, lat0 - (Math.floor(i / d.city.cols) + 0.5) * c / my];
+    return { i, ll, trees: cell[1], ha: cell[2], verified: cell[4], district: d.city.districts[cell[5]]?.name ?? null, green: cell[6] === 1, food: f.properties!.food as number, base: f.properties!.base as number };
+  }
+
+  /** Посадки вне центра добавляют корм ячейкам города в радиусе полёта пчелы, как в центре. */
+  private applyCityPlantings(push = true) {
+    const d = this.city;
+    if (!d) return;
+    const add = new Map<number, number>();
+    const [bw, bs, be, bn] = this.boot.meta.bbox;
+    const R = 180, c = d.city.cellM;
+    for (const p of this.plantings) {
+      const pl = PLANT_BY_ID[p.plantId];
+      if (!pl || pl.value < 1) continue;
+      const [lng, lat] = toLL(this.boot.meta, p.x, p.y);
+      if (lng > bw && lng < be && lat > bs && lat < bn) continue;
+      const mask = pl.bloom.reduce((a, m) => a | (1 << (m - 1)), 0);
+      const x = (lng - d.city.origin[0]) * d.city.mPerDeg[0], y = (d.city.origin[1] - lat) * d.city.mPerDeg[1];
+      for (let r = Math.floor((y - R) / c); r <= Math.floor((y + R) / c); r++)
+        for (let q = Math.floor((x - R) / c); q <= Math.floor((x + R) / c); q++) {
+          if (q < 0 || r < 0 || q >= d.city.cols) continue;
+          const cx = (q + 0.5) * c, cy = (r + 0.5) * c;
+          if (Math.hypot(cx - x, cy - y) > R + c / 2) continue;
+          const i = r * d.city.cols + q;
+          add.set(i, (add.get(i) ?? 0) | mask);
+        }
+    }
+    let changed = false;
+    for (const f of d.cells.features) {
+      const pr = f.properties!, food = (pr.base as number) | (add.get(f.id as number) ?? 0);
+      if (pr.food !== food) { pr.food = food; changed = true; }
+    }
+    if (changed && push) (this.map.getSource("city-cells") as GeoJSONSource | undefined)?.setData(d.cells);
   }
 
   private applyCityMonth(m: number, showHeat: boolean) {
@@ -414,8 +502,10 @@ export class MapController {
     const on: ExpressionSpecification = ["all", [">=", ["get", "val"], 1], bit("b", m)];
     const bare: ExpressionSpecification = winter ? ["==", ["get", "cf"], 0] : ["boolean", false];
     map.setFilter("city-bloom", on);
-    map.setPaintProperty("city-trees", "circle-opacity", ["case", bare, 0, on, 1, ["<", ["get", "val"], 0], 0.45, 0.6]);
-    map.setPaintProperty("city-trees", "circle-stroke-width", ["case", bare, 0, on, 0.9, 0]);
+    for (const l of ["city-trees", "city-wood"]) {
+      map.setPaintProperty(l, "circle-opacity", ["case", bare, 0, on, 1, ["<", ["get", "val"], 0], 0.45, 0.6]);
+      map.setPaintProperty(l, "circle-stroke-width", ["case", bare, 0, on, 0.9, 0]);
+    }
     map.setPaintProperty("city-canopy", "circle-opacity", ["case", bare, 0.1, isDark() ? 0.8 : 0.6]);
   }
 
@@ -519,6 +609,8 @@ export class MapController {
     vis("tree-bloom", this.layers.has("trees"));
     vis("city-trees", this.layers.has("trees"));
     vis("city-bloom", this.layers.has("trees"));
+    vis("city-wood", this.layers.has("trees"));
+    vis("city-picks", this.layers.has("recs"));
     vis("city-canopy", this.layers.has("trees"));
     vis("citizen", this.layers.has("citizen"));
     vis("drone-fill", this.layers.has("drone"));
@@ -589,27 +681,44 @@ export class MapController {
     this.bees = [];
     if (this.opts.passive || this.recs.length < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // тот же ароматный маршрут, что в панели: от точки №1 каждый раз к ближайшей
+    const legs: [[number, number], [number, number]][] = [];
     const route = scentRoute(this.recs).order.map((i) => this.recs.find((r) => r.index === i)!);
+    for (let i = 0; i + 1 < route.length; i++) legs.push([[route[i].x, route[i].y], [route[i + 1].x, route[i + 1].y]]);
+    // по городу: от каждой точки посадки к ближайшей соседней, а самые близкие к центру — к центру
+    const picks = (this.city?.city.picks ?? []).map((p) => toXY(this.boot.meta, p.ll[0], p.ll[1]));
+    const seen = new Set<string>();
+    for (const [k, a] of picks.entries()) {
+      const others = [...picks.filter((_, j) => j !== k), [route[0].x, route[0].y] as [number, number]];
+      const b = others.reduce((best, q) => (Math.hypot(q[0] - a[0], q[1] - a[1]) < Math.hypot(best[0] - a[0], best[1] - a[1]) ? q : best));
+      const key = [a, b].map((p) => p.join(",")).sort().join("|");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      legs.push([a, b]);
+    }
     const now = performance.now();
-    for (let i = 0; i + 1 < route.length; i++) {
-      const a = route[i], b = route[i + 1];
+    for (const [i, [a, b]] of legs.entries()) {
       const el = document.createElement("div");
       el.className = "map-bee";
       el.setAttribute("aria-hidden", "true");
       el.innerHTML = BEE_SVG;
-      const d = Math.hypot(b.x - a.x, b.y - a.y);
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
       this.bees.push({
-        mk: new maplibregl.Marker({ element: el }).setLngLat(toLL(this.boot.meta, a.x, a.y)).addTo(this.map),
-        a: [a.x, a.y], b: [b.x, b.y], t0: now - i * 1700, dur: Math.max(5000, d * 14),
+        mk: new maplibregl.Marker({ element: el }).setLngLat(toLL(this.boot.meta, a[0], a[1])).addTo(this.map),
+        a, b, t0: now - i * 1700, dur: Math.min(40000, Math.max(5000, d * 14)),
       });
     }
     const tick = (t: number) => {
       if (this.destroyed) return;
+      if (document.hidden) { this.beeRaf = requestAnimationFrame(tick); return; }
       const show = this.layers.has("recs");
+      // пчёл за краем экрана не двигаем: на всю Алматы их два десятка, а видно обычно несколько
+      const vb = this.map.getBounds().toArray(), pad = 0.01;
+      const inView = (x: number, y: number) => { const [lng, lat] = toLL(this.boot.meta, x, y); return lng > vb[0][0] - pad && lng < vb[1][0] + pad && lat > vb[0][1] - pad && lat < vb[1][1] + pad; };
       for (const bee of this.bees) {
         const el = bee.mk.getElement();
-        el.hidden = !show;
-        if (!show) continue;
+        const vis = show && (inView(...bee.a) || inView(...bee.b) || inView((bee.a[0] + bee.b[0]) / 2, (bee.a[1] + bee.b[1]) / 2));
+        el.hidden = !vis;
+        if (!vis) continue;
         // туда и обратно, с паузой у цветов на концах
         const p = ((t - bee.t0) % (bee.dur * 2)) / bee.dur;
         const leg = p < 1 ? p : 2 - p;
@@ -660,6 +769,7 @@ export class MapController {
     }
     for (const [id, mk] of this.plantMarkers) if (!byHub.has(id)) { mk.remove(); this.plantMarkers.delete(id); }
     this.deck?.update(this.month, list);
+    this.applyCityPlantings();
   }
 
   setCorridors(links: Corridors["links"]) {
@@ -691,6 +801,7 @@ export class MapController {
     let pt: [number, number] | null = null, r = 10;
     if (s?.kind === "tree") pt = s.lngLat;
     if (s?.kind === "cell") { pt = toLL(meta, ((s.id % meta.cols) + 0.5) * meta.cellM, (Math.floor(s.id / meta.cols) + 0.5) * meta.cellM); r = 22; }
+    if (s?.kind === "city") { pt = s.info.ll; r = 30; }
     this.recMarkers.forEach((m, i) => m.getElement().classList.toggle("is-active", s?.kind === "rec" && this.recs[i]?.index === s.id));
     src.setData({ type: "FeatureCollection", features: pt ? [{ type: "Feature", properties: { r }, geometry: { type: "Point", coordinates: pt } }] : [] });
   }

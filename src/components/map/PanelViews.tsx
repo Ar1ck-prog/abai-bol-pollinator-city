@@ -263,9 +263,10 @@ export function Legend() {
   );
 }
 
-export function DetailView({ sel, meta, recs, model, stats, plantings, month, grown, onGrow, onShare, onRemove, onPlantHere }: {
+export function DetailView({ sel, meta, recs, model, stats, plantings, month, grown, onGrow, onShare, onRemove, onPlantHere, onPlantAt }: {
   sel: Selection; meta: Meta; recs: Recommendation[]; model: DistrictData | null; stats: CellStats[] | null; plantings: Planting[]; month: number;
   grown: Set<number>; onGrow: (i: number) => void; onShare: (i: number) => void; onRemove: (id: string) => void; onPlantHere: (cell: number) => void;
+  onPlantAt: (ll: [number, number]) => void;
 }) {
   if (!sel) {
     return <p className="text-sm text-muted">Нажмите на дерево, ячейку сетки или фиолетовую метку рекомендации: здесь появится, что распознал ИИ и чего не хватает пчёлам.</p>;
@@ -368,6 +369,35 @@ export function DetailView({ sel, meta, recs, model, stats, plantings, month, gr
             <button type="button" onClick={() => onPlantHere(sel.id)} className={btn("secondary", "md", "w-full")}>Посадить здесь в симуляторе</button>
           </>
         )}
+      </div>
+    );
+  }
+  if (sel.kind === "city") {
+    const c = sel.info;
+    const has = (mask: number, m: number) => (mask >> (m - 1)) & 1;
+    const on = SEASON.filter((m) => has(c.food, m)), gaps = SEASON.filter((m) => !has(c.food, m));
+    const before = SEASON.filter((m) => has(c.base, m)).length;
+    return (
+      <div className="space-y-3 text-sm">
+        <p className="eyebrow">Ячейка города 200 × 200 м</p>
+        <h2 className="font-display text-lg font-medium sm:text-xl">{c.district ? `${c.district} район` : "Алматы"}</h2>
+        {!c.green && !on.length ? (
+          <p className="text-muted">По OpenStreetMap зелени здесь почти нет. Посадка здесь даст корм там, где его не было.</p>
+        ) : (
+          <>
+            <p className="text-muted">Месяцы, когда здесь цветёт подтверждённый корм для пчёл:</p>
+            <MonthStrip on={on} gaps={gaps} current={month} label="Корм в ячейке" />
+          </>
+        )}
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+          <Row k="Деревьев">{c.trees}</Row>
+          <Row k="Зелень">{c.ha.toLocaleString("ru-RU")} га</Row>
+          <Row k="Вид подтверждён">{c.verified ? `${c.verified} деревьев (GBIF)` : "ни у одного"}</Row>
+          {on.length !== before && <Row k="После посадок"><span className="text-fed-ink">было {before} мес. корма, стало {on.length}</span></Row>}
+          <Row k="Проверить"><PlaceLinks ll={c.ll} /></Row>
+        </dl>
+        {!c.verified && c.trees > 0 && <p className="text-muted">Виды деревьев здесь никто не подтвердил, поэтому в корм они не входят. Сфотографируйте их — карта станет точнее.</p>}
+        <button type="button" onClick={() => onPlantAt(c.ll)} className={btn("secondary", "md", "w-full")}>Посадить здесь в симуляторе</button>
       </div>
     );
   }

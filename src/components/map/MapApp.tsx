@@ -9,7 +9,7 @@ import {
   computeCells, computeCorridors, computeDistrict, forageCoverage, plantingsForRec, recsFromBoot, toXY,
   type Corridors, type District, type Planting,
 } from "@/lib/model";
-import { PLANT_BY_ID, SEASON } from "@/lib/species";
+import { PLANT_BY_ID, SEASON, monthsText } from "@/lib/species";
 import type { LayerKey, MapController, Selection } from "./controller";
 import { Compare } from "./Compare";
 import { DetailView, DistrictView, SimView } from "./PanelViews";
@@ -84,19 +84,22 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
   const corrMonth = SEASON.includes(month as never) ? month : boot.hungryMonth;
   const calc = useMemo(() => {
     const corrBase = { month: corrMonth, reach: boot.reach[corrMonth], networks: boot.networks[corrMonth], forageCells: 0, links: [] as Corridors["links"] };
-    if (!data || !plantings.length) {
+    // цифры района считают только посадки внутри центра; посадки по городу пересчитывает карта (сетка 200 м)
+    const [W, H] = meta.sizeM;
+    const inner = plantings.filter((p) => p.x >= 0 && p.y >= 0 && p.x <= W && p.y <= H);
+    if (!data || !inner.length) {
       return { stats: data?.base ?? null, district: baseDistrict, base: baseDistrict, corr: corrBase, corrBase, coverage: boot.coverage, coverageBase: boot.coverage, added: new Array(13).fill(0), monthShare: boot.monthShare[month], sim: false };
     }
-    const stats = computeCells(data.cells, data.trees, plantings);
-    const district = computeDistrict(data.cells, stats, data.trees, plantings);
-    const corr = computeCorridors(data.cells, stats, plantings, corrMonth, data.base);
+    const stats = computeCells(data.cells, data.trees, inner);
+    const district = computeDistrict(data.cells, stats, data.trees, inner);
+    const corr = computeCorridors(data.cells, stats, inner, corrMonth, data.base);
     const coverage = forageCoverage(data.cells, stats);
     const added = new Array(13).fill(0);
     for (let m = 1; m <= 12; m++) added[m] = district.bloomByMonth[m] - baseDistrict.bloomByMonth[m];
     let fed = 0, all = 0;
     stats.forEach((st, i) => { if (data.cells[i].wet) return; all++; if (st.f[month] > 0) fed++; });
     return { stats, district, base: baseDistrict, corr, corrBase, coverage, coverageBase: boot.coverage, added, monthShare: all ? Math.round((fed / all) * 100) : 0, sim: true };
-  }, [data, plantings, month, corrMonth, boot, baseDistrict]);
+  }, [data, plantings, month, corrMonth, boot, baseDistrict, meta]);
 
   const grownRecs = useMemo(() => new Set(plantings.filter((p) => p.recIndex).map((p) => p.recIndex!)), [plantings]);
 
@@ -110,11 +113,14 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
   const addPlantingAt = useCallback((lngLat: [number, number]) => {
     const [x, y] = toXY(meta, lngLat[0], lngLat[1]);
     const [W, H] = meta.sizeM;
-    if (x < 0 || y < 0 || x > W || y > H) { say("Это за границей района: сажайте внутри сетки."); return; }
+    const inside = !(x < 0 || y < 0 || x > W || y > H);
+    // вне центра сажать можно везде в городе: корм пересчитывается по сетке 200 м
+    if (!inside && (ctrlRef.current?.cityCellAt(lngLat[0], lngLat[1]) ?? -1) < 0) { say("Это за границей Алматы."); return; }
     const p: Planting = { id: `u${Date.now().toString(36)}${Math.round(x)}`, plantId, x, y, source: "user" };
-    void ensureModel().catch(() => say("Не удалось загрузить данные для пересчёта. Проверьте интернет."));
+    if (inside) void ensureModel().catch(() => say("Не удалось загрузить данные для пересчёта. Проверьте интернет."));
     setPlantings((list) => [...list, p]);
-    say(`${PLANT_BY_ID[plantId].name} посажена. Цифры пересчитаны.`);
+    const pl = PLANT_BY_ID[plantId];
+    say(inside ? `${pl.name} посажена. Цифры пересчитаны.` : `${pl.name} посажена: корм рядом в ${monthsText(pl.bloom)}.`);
   }, [meta, plantId, say, ensureModel]);
 
   // карта создаётся сразу: стартовые данные уже в HTML
@@ -153,7 +159,11 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
   useEffect(() => { ctrlRef.current?.setStats(calc.sim ? calc.stats : null); }, [calc, ready]);
   useEffect(() => { ctrlRef.current?.setCorridors(calc.corr.links); }, [calc, ready]);
   useEffect(() => { ctrlRef.current?.setLayers(layers); }, [layers, ready]);
-  useEffect(() => { ctrlRef.current?.setPlantings(plantings); }, [plantings, ready]);
+  useEffect(() => {
+    ctrlRef.current?.setPlantings(plantings);
+    // открытая ячейка города показывает корм уже с новой посадкой
+    setSel((s) => (s?.kind === "city" ? (() => { const info = ctrlRef.current?.cityCellInfo(s.id); return info ? { ...s, info } : s; })() : s));
+  }, [plantings, ready]);
   useEffect(() => { ctrlRef.current?.setSelection(sel); }, [sel, ready]);
   useEffect(() => { ctrlRef.current?.setPlacing(placing); }, [placing, ready]);
 
@@ -224,6 +234,7 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
     ctrlRef.current?.flyTo(h.lngLat, 16.3);
     const cell = ctrlRef.current?.cellAt(h.lngLat[0], h.lngLat[1]) ?? -1;
     if (cell >= 0) select({ kind: "cell", id: cell });
+    else ctrlRef.current?.selectCity(h.lngLat[0], h.lngLat[1]);
   };
   const toggleLayer = (k: LayerKey) => setLayers((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
@@ -379,7 +390,8 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
                 setTab("sim");
                 setPlantings((l) => [...l, { id: `u${Date.now().toString(36)}`, plantId, x: cx, y: cy, source: "user" }]);
                 say(`${PLANT_BY_ID[plantId].name} посажена в центре ячейки`);
-              }} />
+              }}
+              onPlantAt={(ll) => { setTab("sim"); addPlantingAt(ll); }} />
           ) : (
             <SimView plantId={plantId} setPlantId={setPlantId} placing={placing} setPlacing={setPlacing} plantings={plantings}
               corrBase={calc.corrBase} corr={calc.corr} coverageBase={calc.coverageBase} coverage={calc.coverage}
