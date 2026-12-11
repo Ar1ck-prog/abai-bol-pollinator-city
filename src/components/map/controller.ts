@@ -383,10 +383,12 @@ export class MapController {
     this.pulseT = window.setInterval(() => {
       const map = this.map;
       if (this.destroyed || !map.getLayer("tree-bloom")) { clearInterval(this.pulseT); this.pulseT = 0; return; }
+      // скрытая вкладка, пустой фильтр (месяц без цветения) или слой выключен: не перерисовываем карту зря
+      if (document.hidden || map.isMoving() || map.getLayoutProperty("tree-bloom", "visibility") === "none") return;
       const k = (Math.sin((performance.now() - t0) / 700) + 1) / 2; // 0..1, период ~4.4 с
+      // меняем только прозрачность: смена радиуса заставляла пересчитывать выражение по зуму на каждом кадре
       map.setPaintProperty("tree-bloom", "circle-opacity", 0.25 + k * 0.45);
-      map.setPaintProperty("tree-bloom", "circle-radius", ["interpolate", ["exponential", 1.6], ["zoom"], 13, 5 + k * 3, 16, 15 + k * 8, 18.5, 38 + k * 20]);
-    }, 100);
+    }, 150);
   }
 
   /** Полная модель (деревья, сетка) пришла в фоне: нужна симулятору и 3D. */

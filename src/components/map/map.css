@@ -1,6 +1,7 @@
-/* Маркеры поверх карты. Анимации только transform/opacity. */
+/* Маркеры поверх карты. Анимации только transform/opacity.
+   Не задавать маркерам position и transform: их ставит MapLibre (absolute + translate),
+   иначе точки съезжают со своих мест и «бегают» при движении карты. */
 .rec-pin {
-  position: relative;
   width: 34px;
   height: 34px;
   border-radius: 999px;
@@ -15,7 +16,7 @@
 }
 .rec-pin b { position: relative; z-index: 1; }
 .rec-pin:hover, .rec-pin.is-active { background: var(--violet); color: var(--on-violet); }
-.rec-pin.is-active { transform: scale(1.12); }
+.rec-pin.is-active { box-shadow: 0 0 0 4px var(--violet-soft), 0 4px 12px -4px rgb(0 0 0 / 0.35); }
 .rec-ring {
   position: absolute;
   inset: -2.5px;
