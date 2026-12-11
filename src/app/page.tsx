@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HeroShader } from "@/components/home/HeroShader";
 import { HomeMap, type HomePoint } from "@/components/home/HomeMap";
 import { MapWarmup } from "@/components/map/MapWarmup";
 import { getDistrict, getSummary } from "@/lib/data.server";
@@ -61,6 +62,7 @@ export default function Home() {
 
       {/* 1. Первый экран: заголовок по центру, окно отчёта над видео */}
       <section className="hb-hero" aria-labelledby="hero-h">
+        <HeroShader />
         <div className="hb-wrap hb-hero__in">
           <p className="hb-pill"><span>Abai Bol 2026</span><span>кейс Pollinator City</span></p>
           <h1 id="hero-h">Карта голодных для пчёл улиц Алматы</h1>
@@ -69,7 +71,7 @@ export default function Home() {
             <Link href="/map" className="hb-btn hb-btn--honey">Открыть карту<Arrow /></Link>
             <Link href="/report" className="hb-btn hb-btn--ghost">Скачать план<Arrow /></Link>
           </div>
-          <div className="hb-window">
+          <div className="hb-stage"><div className="hb-window">
             <video autoPlay muted loop playsInline preload="metadata" poster="/video/web/posters/bee-phacelia.jpg" aria-hidden>
               <source media="(max-width: 639px)" src="/video/web/bee-phacelia-m.mp4" type="video/mp4" />
               <source src="/video/web/bee-phacelia.mp4" type="video/mp4" />
@@ -92,7 +94,7 @@ export default function Home() {
                 <div className="hb-rep__foot"><span>Подтверждённые виды, по месяцам</span><b>{MONTH_SHORT[gapA]} – {MONTH_SHORT[gapB]}: 0 видов</b></div>
               </div>
             </div>
-          </div>
+          </div></div>
         </div>
       </section>
 

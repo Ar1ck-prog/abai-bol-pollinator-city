@@ -43,7 +43,22 @@
 /* 1. первый экран */
 .hb-hero { position: relative; padding-top: 64px; padding-bottom: 40px; overflow: hidden; }
 @media (min-width: 1024px) { .hb-hero { padding-top: 96px; } }
-.hb-hero__in { text-align: center; }
+.hb-hero__in { text-align: center; z-index: 1; }
+/* шейдер-фон: «медовое» течение, гаснет к низу экрана */
+.hb-shader { position: absolute; inset: 0 0 auto 0; width: 100%; height: min(100%, 960px); display: block; opacity: 0; transition: opacity 1.2s ease;
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
+.hb-shader[data-ready] { opacity: 1; }
+/* окно отчёта: лежит в 3D и выпрямляется при прокрутке */
+.hb-stage { perspective: 1600px; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) and (min-width: 768px) {
+    .hb-stage .hb-window { transform-origin: 50% 0; animation: hb-tilt linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
+  }
+}
+@keyframes hb-tilt {
+  from { transform: rotateX(24deg) scale(.92); }
+  to { transform: none; }
+}
 .hb-hero h1 { font-size: 40px; line-height: 1.04; max-width: 14ch; margin-inline: auto; }
 @media (min-width: 768px) { .hb-hero h1 { font-size: 64px; line-height: 1; } }
 @media (min-width: 1280px) { .hb-hero h1 { font-size: 80px; } }
