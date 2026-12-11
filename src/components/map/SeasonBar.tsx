@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { IconPause, IconPlay } from "../icons";
 import { ALL_MONTHS, MONTH_FULL, MONTH_SHORT, SEASON, SEASON_RU, seasonOf } from "@/lib/species";
 
@@ -21,6 +21,14 @@ export function SeasonBar({ month, onMonth, bloom, added, gaps, playing, onPlay,
 }) {
   const max = Math.max(1, ...SEASON.map((m) => bloom[m] + added[m]));
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  // направление листания: вперёд — название въезжает справа, назад — слева (декабрь → январь считаем вперёд)
+  const [last, setLast] = useState(month);
+  const [dir, setDir] = useState(0);
+  if (last !== month) {
+    const d = month - last;
+    setDir(Math.abs(d) > 6 ? -Math.sign(d) : Math.sign(d));
+    setLast(month);
+  }
   const onKey = (e: React.KeyboardEvent) => {
     const d = e.key === "ArrowRight" || e.key === "ArrowUp" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -1 : 0;
     if (e.key === "Home" || e.key === "End") {
@@ -42,13 +50,16 @@ export function SeasonBar({ month, onMonth, bloom, added, gaps, playing, onPlay,
     <div className="flex items-end gap-3">
       <button type="button" onClick={onPlay} aria-pressed={playing}
         aria-label={playing ? "Остановить прокрутку года" : "Прокрутить год по месяцам"}
-        className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-bg hover:opacity-90">
-        {playing ? <IconPause size={18} /> : <IconPlay size={18} />}
+        className="press grid size-11 shrink-0 place-items-center rounded-full bg-ink text-bg hover:opacity-90">
+        <span className="morph" aria-hidden>
+          <span className={playing ? "off" : ""}><IconPlay size={18} /></span>
+          <span className={playing ? "" : "off"}><IconPause size={18} /></span>
+        </span>
       </button>
       <div className="min-w-0 flex-1">
         <div className="mb-1.5 flex items-baseline justify-between gap-2">
           <p className="font-display text-base font-medium leading-none" aria-live="polite">
-            {MONTH_FULL[month][0].toUpperCase() + MONTH_FULL[month].slice(1)}
+            <span key={month} className={dir > 0 ? "month-r" : dir < 0 ? "month-l" : ""}>{MONTH_FULL[month][0].toUpperCase() + MONTH_FULL[month].slice(1)}</span>
             <span className="ml-2 font-sans text-sm font-normal text-muted">
               {active ? `цветут ${now} полезных` : `${SEASON_RU[seasonOf(month)]}, пчёлы зимуют`}
             </span>

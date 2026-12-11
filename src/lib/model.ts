@@ -51,6 +51,8 @@ export interface Planting {
   y: number;
   source: "rec" | "user";
   recIndex?: number;
+  /** посадки одного умного подбора показываем одним ростком */
+  hub?: string;
 }
 
 export interface CellStats {

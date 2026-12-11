@@ -160,6 +160,33 @@ export const PLANTS: Plant[] = [
 ];
 export const PLANT_BY_ID: Record<string, Plant> = Object.fromEntries(PLANTS.map((p) => [p.id, p]));
 
+/** Умный подбор: какие растения закрывают пустые месяцы сезона (март–октябрь) в этом месте.
+ *  foodMask — биты месяцев, где корм уже есть (бит 0 — январь). Сначала закрываем голодную осень (авг–окт),
+ *  потом остальное; берём не больше трёх растений, каждое должно добавить хотя бы один новый месяц. */
+export function smartPick(foodMask: number, max = 3): Plant[] {
+  const weight = (m: number) => (m >= 8 ? 3 : 1);
+  let covered = foodMask;
+  const out: Plant[] = [];
+  while (out.length < max) {
+    let best: Plant | null = null, bestScore = 0;
+    for (const p of PLANTS) {
+      if (p.value < 2 || out.includes(p)) continue;
+      let s = 0;
+      for (const m of p.bloom) if (m >= 3 && m <= 10 && !(covered & (1 << (m - 1)))) s += weight(m);
+      // при равной пользе — более ценное для пчёл и не дерево (клумба зацветёт в первый же год)
+      s += s ? p.value * 0.1 + (p.kind === "tree" ? 0 : 0.05) : 0;
+      if (s > bestScore) { best = p; bestScore = s; }
+    }
+    if (!best) break;
+    out.push(best);
+    for (const m of best.bloom) covered |= 1 << (m - 1);
+  }
+  return out;
+}
+
+/** Маска месяцев цветения. */
+export const bloomMask = (months: readonly number[]) => months.reduce((a, m) => a | (1 << (m - 1)), 0);
+
 /** Фото: Wikimedia Commons — [автор, лицензия, страница файла]. */
 export const CREDITS: Record<string, [string, string, string]> = {"topol":["Kenraiz","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Populus_nigra_kz1.jpg"],"karagach":["Tiarescott","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Image-Ulmus_pumila_(Ulmus_gobicus)_in_Gobi_Desert.jpg"],"bereza":["Percita at Flickr","CC BY-SA 2.0","https://commons.wikimedia.org/wiki/File:Betula_pendula_Finland.jpg"],"el":["Ivar Leidus","CC BY-SA 3.0 ee","https://commons.wikimedia.org/wiki/File:Kuusk_Keila-Paldiski_rdt_%C3%A4%C3%A4res.jpg"],"sosna":["Mickaël Delcey (Silverkey)","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Skuleskogen_pine.jpg"],"yasen":["Wikimedia Commons","CC BY 2.5","https://commons.wikimedia.org/wiki/File:Fraxinus_excelsior.jpg"],"dub":["Wikimedia Commons","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Quercus_robur.jpg"],"klen":["Martin Bobka (= Martin120)","CC BY-SA 2.5","https://commons.wikimedia.org/wiki/File:Spitz-Ahorn(mbo).jpg"],"iva":["MPF","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Salix_alba_leaves.jpg"],"abrikos":["Fir0002","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Apricots.jpg"],"yablonya":["Łukasz Szczurowski","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Malus_sieversii.jpg"],"kashtan":["Ввласенко","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Chestnut_inflorescence_(A%C3%A9sculus_hippoc%C3%A1stanum).jpg"],"akaciya":["Pollinator at English Wikipedia","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Robina9146.JPG"],"lipa":["Wikimedia Commons","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Tilia-cordata2.JPG"],"sofora":["Jean-Pol GRANDMONT","CC BY 3.0","https://commons.wikimedia.org/wiki/File:Sophora_japonica_JPG2Aa.jpg"],"krokus":["Generalrelative","CC BY-SA 4.0","https://commons.wikimedia.org/wiki/File:Crocus_vernus_with_bee.jpg"],"iva_koz":["Trougnouf (Benoit Brummer)","CC BY 4.0","https://commons.wikimedia.org/wiki/File:Waterwilg_(DSC_2539).jpg"],"esparcet":["javier martin","Public domain","https://commons.wikimedia.org/wiki/File:Onobrychis_viciifolia_Inflorescence_11April2009_CampoCalatrava.jpg"],"shalfey":["C T Johansson","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Salvia_nemorosa-IMG_3624.jpg"],"chabrec":["Wikimedia Commons","CC BY-SA 3.0","https://commons.wikimedia.org/wiki/File:Thymus_serpyllum1.jpg"],"facelia":["Hayden Soloviev","CC BY 4.0","https://commons.wikimedia.org/wiki/File:Phacelia_tanacetifolia_in_bloom,_Souris,_PEI,_July_2025.jpg"],"issop":["Robert Flogaus-Faust","CC BY 4.0","https://commons.wikimedia.org/wiki/File:Hyssopus_officinalis_2_RF.jpg"],"ehinaceya":["Eric Hunt","CC BY-SA 4.0","https://commons.wikimedia.org/wiki/File:Echinacea_purpurea_Grandview_Prairie.jpg"],"astra":["Pete Grannis","CC BY 4.0","https://commons.wikimedia.org/wiki/File:Symphyotrichum_dumosum_105952922.jpg"]};
 

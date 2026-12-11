@@ -429,3 +429,58 @@ body:has(.slides) header { background: rgba(11,19,15,.6); -webkit-backdrop-filte
 .map-bee .bee-wing { transform-box: fill-box; transform-origin: 50% 100%; animation: bee-flap .12s linear infinite; }
 .map-bee .bee-wing-2 { transform-origin: 50% 0%; }
 @media (prefers-reduced-motion: reduce) { .map-bee { display: none; } }
+/* ── Микро-анимации интерфейса ── */
+/* нажатие: кнопка чуть вдавливается (свойство scale не мешает transform у маркеров карты) */
+.press, .hb-btn, button.btn-press { transition: scale .15s var(--ease-out-soft), translate .25s var(--ease-out-soft); }
+.press:not(:disabled):active, .hb-btn:active { scale: .96; }
+/* магнитные кнопки возвращаются на место плавно */
+.hb-btn--honey, [data-magnetic] { transition: translate .35s var(--ease-out-soft), scale .15s var(--ease-out-soft); }
+/* световое пятно за курсором на карточках */
+.hb-card, [data-spotlight] { position: relative; isolation: isolate; }
+.hb-card::before, [data-spotlight]::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(255,184,28,.14), transparent 70%); }
+.hb-card:hover::before, [data-spotlight]:hover::before { opacity: 1; }
+
+/* тост: выезжает сверху; с «Отменить» */
+@keyframes toast-in { from { opacity: 0; transform: translateY(-10px) scale(.96); } to { opacity: 1; transform: none; } }
+.map-toast { animation: toast-in .28s var(--ease-out-soft); }
+
+/* вкладки панели: полоска переезжает под активную вкладку */
+.tab-ink { position: absolute; bottom: -1px; height: 2px; border-radius: 2px; background: var(--pollen); transition: left .32s var(--ease-out-soft), width .32s var(--ease-out-soft); }
+
+/* смена месяца: название въезжает с той стороны, куда листаем */
+@keyframes month-r { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes month-l { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+.month-r { display: inline-block; animation: month-r .3s var(--ease-out-soft); }
+.month-l { display: inline-block; animation: month-l .3s var(--ease-out-soft); }
+
+/* ▶ ⇄ ⏸: иконки перетекают друг в друга */
+.morph { position: relative; display: grid; place-items: center; }
+.morph > * { grid-area: 1 / 1; transition: opacity .25s, transform .3s var(--ease-out-soft); }
+.morph > .off { opacity: 0; transform: rotate(-90deg) scale(.5); }
+
+/* кнопка «Слои» раскрывается в панель из своего угла */
+@keyframes pop-in { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+.pop-in { transform-origin: top right; animation: pop-in .22s var(--ease-out-soft); }
+
+/* раскрывающиеся карточки вопросов на /city */
+.hb-xp { padding: 20px 0; border-bottom: 1px solid var(--line); interpolate-size: allow-keywords; }
+.hb-xp:first-child { border-top: 1px solid var(--line); }
+.hb-xp > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.hb-xp > summary::-webkit-details-marker { display: none; }
+.hb-xp > summary::after { content: "+"; flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 999px; border: 1px solid var(--line); transition: transform .3s var(--ease-out-soft); }
+.hb-xp[open] > summary::after { transform: rotate(45deg); }
+.hb-xp::details-content { block-size: 0; overflow: hidden; transition: block-size .35s var(--ease-out-soft), content-visibility .35s allow-discrete; }
+.hb-xp[open]::details-content { block-size: auto; }
+
+/* ИИ-советник */
+.ai-orb { background: conic-gradient(from 0deg, #ffb81c, #ff7a1c, #b06cff, #4fc3ff, #ffb81c); box-shadow: 0 0 16px -2px rgba(255,184,28,.6); }
+@keyframes ai-spin { to { transform: rotate(360deg); } }
+.ai-busy { animation: ai-spin 1.2s linear infinite; }
+@keyframes ai-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.ai-answer { animation: ai-in .35s var(--ease-out-soft); }
+
+@media (prefers-reduced-motion: reduce) {
+  .map-toast, .month-r, .month-l, .pop-in, .ai-answer, .ai-busy { animation: none; }
+  .tab-ink, .morph > *, .hb-xp::details-content { transition: none; }
+}

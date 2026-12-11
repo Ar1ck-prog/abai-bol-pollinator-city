@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { IconCompare, IconCube, IconExpand, IconLayers, IconMinus, IconPlus, Logo } from "../icons";
 import { loadDistrict, type DistrictData } from "@/lib/district.client";
 import type { MapBoot } from "@/lib/boot";
 import {
   computeCells, computeCorridors, computeDistrict, forageCoverage, plantingsForRec, recsFromBoot, toXY,
-  type Corridors, type District, type Planting,
+  toLL, type CellStats, type Corridors, type District, type Planting,
 } from "@/lib/model";
-import { PLANT_BY_ID, SEASON, monthsText } from "@/lib/species";
+import { PLANT_BY_ID, SEASON, monthsText, smartPick } from "@/lib/species";
 import type { LayerKey, MapController, Selection } from "./controller";
 import { Compare } from "./Compare";
 import { DetailView, DistrictView, SimView } from "./PanelViews";
@@ -40,7 +40,8 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
   const [tab, setTab] = useState<Tab>("district");
   const [snap, setSnap] = useState<Snap>("peek");
   const [plantings, setPlantings] = useState<Planting[]>([]);
-  const [plantId, setPlantId] = useState("lipa");
+  // по умолчанию умный подбор: растения под пустые месяцы конкретного места
+  const [plantId, setPlantId] = useState("auto");
   const [placing, setPlacing] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [mode3d, setMode3d] = useState(false);
@@ -49,13 +50,30 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
   const [compare, setCompare] = useState(false);
   const [mainCtrl, setMainCtrl] = useState<MapController | null>(null);
   const [monthB, setMonthB] = useState(6);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; undo?: () => void; k: number } | null>(null);
   const toastT = useRef<number>(0);
 
-  const say = useCallback((t: string, ms = 2600) => {
-    setToast(t);
+  // полоска под активной вкладкой: меряем кнопку и плавно переезжаем
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [ink, setInk] = useState<{ left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const box = tabsRef.current;
+    if (!box) return;
+    const measure = () => {
+      const b = box.querySelector<HTMLElement>(`#tab-${tab}`);
+      if (b) setInk({ left: b.offsetLeft, width: b.offsetWidth });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [tab, plantings.length]);
+
+  // тост; с undo — кнопка «Отменить» и тост живёт дольше
+  const say = useCallback((t: string, ms = 2600, undo?: () => void) => {
+    setToast({ text: t, undo, k: Date.now() });
     window.clearTimeout(toastT.current);
-    toastT.current = window.setTimeout(() => setToast(null), ms);
+    toastT.current = window.setTimeout(() => setToast(null), undo ? Math.max(ms, 5000) : ms);
   }, []);
 
   const recs = useMemo(() => recsFromBoot(boot.recs), [boot]);
@@ -110,17 +128,35 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
     if (s?.kind === "cell") void ensureModel().catch(() => {});
   }, [ensureModel]);
 
-  const addPlantingAt = useCallback((lngLat: [number, number]) => {
+  const statsRef = useRef<CellStats[] | null>(null);
+  useEffect(() => { statsRef.current = calc.stats; }, [calc]);
+  const addPlantingAt = useCallback((lngLat: [number, number], ids?: string[]) => {
     const [x, y] = toXY(meta, lngLat[0], lngLat[1]);
     const [W, H] = meta.sizeM;
     const inside = !(x < 0 || y < 0 || x > W || y > H);
-    // сажать можно в любом месте карты: в центре пересчитываются цифры района, по городу — сетка 200 м
-    // (если сетка города ещё грузится, посадка учтётся, как только она появится)
-    const p: Planting = { id: `u${Date.now().toString(36)}${Math.round(x)}`, plantId, x, y, source: "user" };
+    const ctrl = ctrlRef.current;
+    // какие месяцы здесь уже с кормом: в центре — по ячейке 80 м, в городе — по ячейке 200 м
+    let mask = 0;
+    if (inside) {
+      const st = statsRef.current?.[ctrl?.cellAt(lngLat[0], lngLat[1]) ?? -1];
+      if (st) for (let m = 1; m <= 12; m++) if (st.f[m] > 0) mask |= 1 << (m - 1);
+    } else {
+      const i = ctrl?.cityCellAt(lngLat[0], lngLat[1]) ?? -1;
+      mask = (i >= 0 ? ctrl?.cityCellInfo(i)?.food : 0) ?? 0;
+    }
+    const given = ids?.map((id) => PLANT_BY_ID[id]).filter(Boolean);
+    const smart = !given?.length && plantId === "auto";
+    const plants = given?.length ? given : smart ? smartPick(mask) : [PLANT_BY_ID[plantId]];
+    if (!plants.length) { say("Здесь корм уже есть с марта по октябрь — посадка ничего не добавит."); return; }
+    // сколько новых месяцев сезона закроет посадка — честно, по месту, а не всегда +2
+    const added = SEASON.filter((m) => !(mask & (1 << (m - 1))) && plants.some((p) => p.bloom.includes(m)));
+    const hub = `u${Date.now().toString(36)}${Math.round(x)}`;
+    const ps: Planting[] = plants.map((pl, k) => ({ id: `${hub}-${k}`, hub, plantId: pl.id, x: x + k * 3, y: y + k * 2, source: "user" }));
     if (inside) void ensureModel().catch(() => say("Не удалось загрузить данные для пересчёта. Проверьте интернет."));
-    setPlantings((list) => [...list, p]);
-    const pl = PLANT_BY_ID[plantId];
-    say(inside ? `${pl.name} посажена. Цифры пересчитаны.` : `${pl.name} посажена: корм рядом в ${monthsText(pl.bloom)}.`);
+    setPlantings((list) => [...list, ...ps]);
+    const names = plants.map((p) => p.name).join(", ");
+    const gain = added.length ? `+${added.length} мес. корма: ${monthsText(added)}` : "новых месяцев не добавит, корм здесь уже есть";
+    say(`${smart ? "Подбор: " : ""}${names} — ${gain}`, 5000, () => setPlantings((list) => list.filter((p) => p.hub !== hub)));
   }, [meta, plantId, say, ensureModel]);
 
   // карта создаётся сразу: стартовые данные уже в HTML
@@ -299,7 +335,7 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
             <IconLayers size={18} /><span className="hidden sm:inline">Слои</span>
           </button>
           {layersOpen && (
-            <fieldset id="layers-pop" className="absolute right-0 top-12 z-30 w-64 rounded-lg border border-line bg-surface p-3 shadow-float">
+            <fieldset id="layers-pop" className="pop-in absolute right-0 top-12 z-30 w-64 rounded-lg border border-line bg-surface p-3 shadow-float">
               <legend className="sr-only">Слои карты</legend>
               <div className="grid gap-1">
                 {LAYER_LIST.map((l) => (
@@ -341,7 +377,18 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
         {placing ? "Нажмите на карту, чтобы посадить · Esc отменяет" : "Перетаскивание: сдвиг · Ctrl (⌘) + колесо или клик по карте: масштаб"}
       </p>
       <div aria-live="polite" className="pointer-events-none absolute inset-x-0 top-[72px] z-30 flex justify-center px-3">
-        {toast && <p className="max-w-md rounded-full bg-ink px-4 py-2 text-center text-sm font-medium text-bg shadow-float">{toast}</p>}
+        {toast && (
+          <p key={toast.k} className="map-toast pointer-events-auto flex max-w-md items-center gap-3 rounded-full bg-ink py-2 pl-4 pr-2 text-center text-sm font-medium text-bg shadow-float">
+            <span className="min-w-0 flex-1">{toast.text}</span>
+            {toast.undo && (
+              <button type="button" onClick={() => { toast.undo?.(); setToast(null); }}
+                className="press shrink-0 rounded-full bg-bg/15 px-3 py-1 text-sm font-semibold text-bg hover:bg-bg/25">
+                Отменить
+              </button>
+            )}
+            {!toast.undo && <span className="pr-2" aria-hidden />}
+          </p>
+        )}
       </div>
 
       {/* шкала сезона на десктопе */}
@@ -361,7 +408,8 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
           </button>
           <div className="px-3 pb-2">{season}</div>
         </div>
-        <div role="tablist" aria-label="Разделы панели" className="flex shrink-0 gap-1 border-b border-line px-3 lg:pt-3">
+        <div ref={tabsRef} role="tablist" aria-label="Разделы панели" className="relative flex shrink-0 gap-1 border-b border-line px-3 lg:pt-3">
+          <span aria-hidden className="tab-ink" style={ink ?? { width: 0 }} />
           {tabs.map(([k, l]) => (
             <button key={k} role="tab" type="button" id={`tab-${k}`} aria-selected={tab === k} aria-controls={tab === k ? `panel-${k}` : undefined} tabIndex={tab === k ? 0 : -1}
               onKeyDown={(e) => {
@@ -373,7 +421,7 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
                 document.getElementById(`tab-${n}`)?.focus();
               }}
               onClick={() => { setTab(k); if (snap === "peek") setSnap("half"); }}
-              className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-semibold ${tab === k ? "border-pollen text-ink" : "border-transparent text-muted hover:text-ink"}`}>
+              className={`press -mb-px min-h-11 border-b-2 border-transparent px-3 text-sm font-semibold transition-colors ${tab === k ? "text-ink" : "text-muted hover:text-ink"}`}>
               {l}{k === "sim" && plantings.length ? <span className="ml-1.5 rounded-full bg-violet px-1.5 font-mono text-[0.6875rem] text-on-violet">{plantings.length}</span> : null}
             </button>
           ))}
@@ -384,14 +432,20 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
           ) : tab === "point" ? (
             <DetailView sel={sel} meta={meta} recs={recs} model={data} stats={calc.stats} plantings={plantings} month={month} grown={grownRecs}
               onGrow={grow} onShare={share}
-              onRemove={(id) => { setPlantings((l) => l.filter((p) => p.id !== id)); setSel(null); }}
+              onRemove={(id) => {
+                // убираем всю группу подбора; «Отменить» возвращает её на место
+                const gone = plantings.find((p) => p.id === id);
+                const removed = plantings.filter((p) => p.id === id || (gone?.hub && p.hub === gone.hub));
+                setPlantings((l) => l.filter((p) => !removed.includes(p)));
+                setSel(null);
+                say(`Посадка убрана: ${removed.map((p) => PLANT_BY_ID[p.plantId]?.name).join(", ")}`, 5000, () => setPlantings((l) => [...l, ...removed]));
+              }}
               onPlantHere={(cell) => {
                 const cx = ((cell % meta.cols) + 0.5) * meta.cellM, cy = (Math.floor(cell / meta.cols) + 0.5) * meta.cellM;
                 setTab("sim");
-                setPlantings((l) => [...l, { id: `u${Date.now().toString(36)}`, plantId, x: cx, y: cy, source: "user" }]);
-                say(`${PLANT_BY_ID[plantId].name} посажена в центре ячейки`);
+                addPlantingAt(toLL(meta, cx, cy));
               }}
-              onPlantAt={(ll) => { setTab("sim"); addPlantingAt(ll); }} />
+              onPlantAt={(ll, ids) => { setTab("sim"); addPlantingAt(ll, ids); }} />
           ) : (
             <SimView plantId={plantId} setPlantId={setPlantId} placing={placing} setPlacing={setPlacing} plantings={plantings}
               corrBase={calc.corrBase} corr={calc.corr} coverageBase={calc.coverageBase} coverage={calc.coverage}
@@ -402,7 +456,11 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
                 if (!SEASON.includes(month as never) || month < 8) setMonth(boot.hungryMonth);
                 ctrlRef.current?.fitDistrict();
               }}
-              onReset={() => { setPlantings([]); setSel(null); }} />
+              onReset={() => {
+                const before = plantings;
+                setPlantings([]); setSel(null);
+                if (before.length) say(`Убрано посадок: ${before.length}`, 5000, () => setPlantings(before));
+              }} />
           )}
         </div>
       </section>

@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import Link from "next/link";
 import { CityMap } from "@/components/city/CityMap";
+import { DistrictTable } from "@/components/city/DistrictTable";
+import { Counter } from "@/components/fx/Counter";
 import { MONTH_SHORT, monthsInText } from "@/lib/species";
 import "../home.css";
 
@@ -42,9 +44,9 @@ export default function CityPage() {
       <section className="hb-sec" style={{ paddingTop: 0 }}>
         <div className="hb-wrap">
           <div className="hb-cards" style={{ marginTop: 0, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
-            <div className="hb-card"><span className="hb-big">{nf(s.trees)}</span><p>деревьев в OpenStreetMap по городу</p></div>
-            <div className="hb-card"><span className="hb-big">{nf(s.greenHa)}<small>га</small></span><p>парков, скверов, газонов и лесов</p></div>
-            <div className="hb-card"><span className="hb-big">{nf(s.verified)}</span><p>деревьев с подтверждённым видом (GBIF)</p></div>
+            <div className="hb-card"><span className="hb-big"><Counter to={s.trees} /></span><p>деревьев в OpenStreetMap по городу</p></div>
+            <div className="hb-card"><span className="hb-big"><Counter to={s.greenHa} /><small>га</small></span><p>парков, скверов, газонов и лесов</p></div>
+            <div className="hb-card"><span className="hb-big"><Counter to={s.verified} /></span><p>деревьев с подтверждённым видом (GBIF)</p></div>
             <div className="hb-card"><span className="hb-big">{MONTH_SHORT[gapA]}–{MONTH_SHORT[gapB]}</span><p>голодные месяцы по городу</p></div>
           </div>
 
@@ -53,28 +55,13 @@ export default function CityPage() {
           <h2 style={{ marginTop: 80 }}>Районы</h2>
           <p className="hb-lead" style={{ color: "var(--muted)" }}>Сначала районы, где больше всего зелёных ячеек без корма {monthsInText(s.gapMonths)}.</p>
           <div style={{ overflowX: "auto", marginTop: 32 }}>
-            <table className="w-full text-left text-sm" style={{ fontVariantNumeric: "tabular-nums", borderCollapse: "collapse" }}>
-              <thead className="text-muted">
-                <tr>{["Район", "Деревьев в OSM", "Зелени, га", "Зелёных ячеек", "Без корма", "Видов подтверждено"].map((h) => <th key={h} className="border-b border-line py-3 pr-4 font-medium">{h}</th>)}</tr>
-              </thead>
-              <tbody>
-                {c.districts.map((d) => (
-                  <tr key={d.name}>
-                    <td className="border-b border-line py-3 pr-4 font-medium">{d.name}</td>
-                    <td className="border-b border-line py-3 pr-4">{nf(d.trees)}</td>
-                    <td className="border-b border-line py-3 pr-4">{nf(d.greenHa)}</td>
-                    <td className="border-b border-line py-3 pr-4">{nf(d.greenCells)}</td>
-                    <td className="border-b border-line py-3 pr-4" style={{ color: "var(--hb-gapc)" }}>{nf(d.hungry)}</td>
-                    <td className="border-b border-line py-3 pr-4">{nf(d.verified)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <DistrictTable rows={c.districts.map(({ name, trees, greenHa, greenCells, verified, hungry }) => ({ name, trees, greenHa, greenCells, verified, hungry }))} />
           </div>
+          <p className="text-xs text-muted" style={{ marginTop: 8 }}>Нажмите на заголовок столбца, чтобы отсортировать.</p>
 
           <div className="hb-faq" style={{ marginTop: 64 }}>
-            <div><h3>Почему сетка 200 м, а не 80 м, как в центре?</h3><p>Город в {Math.round(s.areaKm2 / 5)} раз больше центра. Сетка 80 м на весь город — больше 100 тысяч ячеек, на телефоне карта бы не открылась. Поэтому для города 200 м, а точный план посадок с маршрутом считаем по центру.</p></div>
-            <div><h3>Откуда данные?</h3><p>Деревья ({nf(s.osmTrees)} отдельных и {nf(s.rowTrees)} в рядах, по одному на 8 м), парки и газоны — OpenStreetMap. Вид дерева — только подтверждённые наблюдения GBIF. Дерево без вида в корм не идёт, поэтому корм занижен, а не завышен. Данные от {c.built}.</p></div>
+            <details className="hb-xp" open><summary><h3>Почему сетка 200 м, а не 80 м, как в центре?</h3></summary><p>Город в {Math.round(s.areaKm2 / 5)} раз больше центра. Сетка 80 м на весь город — больше 100 тысяч ячеек, на телефоне карта бы не открылась. Поэтому для города 200 м, а точный план посадок с маршрутом считаем по центру.</p></details>
+            <details className="hb-xp"><summary><h3>Откуда данные?</h3></summary><p>Деревья ({nf(s.osmTrees)} отдельных и {nf(s.rowTrees)} в рядах, по одному на 8 м), парки и газоны — OpenStreetMap. Вид дерева — только подтверждённые наблюдения GBIF. Дерево без вида в корм не идёт, поэтому корм занижен, а не завышен. Данные от {c.built}.</p></details>
           </div>
         </div>
       </section>

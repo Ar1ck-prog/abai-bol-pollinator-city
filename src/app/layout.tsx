@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import { ViewTransition } from "react";
 import { Footer } from "@/components/site/Footer";
+import { HoverFx } from "@/components/fx/HoverFx";
 import { Header, TabBar } from "@/components/site/Nav";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ru" className={geist.variable}>
       <body className="flex min-h-dvh flex-col">
+        <HoverFx />
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-ink focus:px-4 focus:py-2 focus:text-bg">
           Перейти к содержимому
         </a>

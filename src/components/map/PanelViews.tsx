@@ -12,6 +12,7 @@ import { BEE_REACH, toLL, type CellStats, type Corridors, type District, type Pl
 import { PLACE_HOW, PLACE_LABEL, SCENT, amountText, placeType, planItems, scentRoute } from "@/lib/plan";
 import { KIND_LABEL, MONTH_IN, PLANTS, PLANT_BY_ID, SEASON, TREE_SPECIES, VALUE_LABEL, monthsText, photoOf, plural } from "@/lib/species";
 import type { Selection } from "./controller";
+import { AiAdvice } from "./AiAdvice";
 
 const CTX = ["отдельное дерево", "аллея вдоль улицы и арыка", "зелёный массив"];
 const SRC: [number, string][] = [[8, "фото жителя"], [16, "наблюдение GBIF"]];
@@ -266,7 +267,7 @@ export function Legend() {
 export function DetailView({ sel, meta, recs, model, stats, plantings, month, grown, onGrow, onShare, onRemove, onPlantHere, onPlantAt }: {
   sel: Selection; meta: Meta; recs: Recommendation[]; model: DistrictData | null; stats: CellStats[] | null; plantings: Planting[]; month: number;
   grown: Set<number>; onGrow: (i: number) => void; onShare: (i: number) => void; onRemove: (id: string) => void; onPlantHere: (cell: number) => void;
-  onPlantAt: (ll: [number, number]) => void;
+  onPlantAt: (ll: [number, number], ids?: string[]) => void;
 }) {
   if (!sel) {
     return <p className="text-sm text-muted">Нажмите на дерево, ячейку сетки или фиолетовую метку рекомендации: здесь появится, что распознал ИИ и чего не хватает пчёлам.</p>;
@@ -366,7 +367,9 @@ export function DetailView({ sel, meta, recs, model, stats, plantings, month, gr
               {on.length !== before && <Row k="После посадок"><span className="text-fed-ink">было {before} мес. корма, стало {on.length}</span></Row>}
               <Row k="Проверить"><PlaceLinks ll={toLL(meta, c.cx, c.cy)} /></Row>
             </dl>
-            <button type="button" onClick={() => onPlantHere(sel.id)} className={btn("secondary", "md", "w-full")}>Посадить здесь в симуляторе</button>
+            <AiAdvice input={{ district: "", place: c.park >= 0 ? meta.parks[c.park]?.n ?? "" : c.street >= 0 ? meta.names[c.street] ?? "" : "", trees: 0, ha: 0, verified: 0, food: on.reduce((a, m) => a | (1 << (m - 1)), 0) }}
+              onPlant={(ids) => onPlantAt(toLL(meta, c.cx, c.cy), ids)} />
+            <button type="button" onClick={() => onPlantHere(sel.id)} className={btn("secondary", "md", "w-full press")}>Посадить здесь в симуляторе</button>
           </>
         )}
       </div>
@@ -397,7 +400,8 @@ export function DetailView({ sel, meta, recs, model, stats, plantings, month, gr
           <Row k="Проверить"><PlaceLinks ll={c.ll} /></Row>
         </dl>
         {!c.verified && c.trees > 0 && <p className="text-muted">Виды деревьев здесь никто не подтвердил, поэтому в корм они не входят. Сфотографируйте их — карта станет точнее.</p>}
-        <button type="button" onClick={() => onPlantAt(c.ll)} className={btn("secondary", "md", "w-full")}>Посадить здесь в симуляторе</button>
+        <AiAdvice input={{ district: c.district ?? "", trees: c.trees, ha: c.ha, verified: c.verified, food: c.food }} onPlant={(ids) => onPlantAt(c.ll, ids)} />
+        <button type="button" onClick={() => onPlantAt(c.ll)} className={btn("secondary", "md", "w-full press")}>Посадить здесь в симуляторе</button>
       </div>
     );
   }
@@ -419,10 +423,10 @@ export function DetailView({ sel, meta, recs, model, stats, plantings, month, gr
     const p = plantings.find((x) => x.id === sel.id);
     const pl = p ? PLANT_BY_ID[p.plantId] : null;
     if (!p || !pl) return <p className="text-sm text-muted">Посадка удалена.</p>;
-    const group = p.recIndex ? plantings.filter((x) => x.recIndex === p.recIndex) : [p];
+    const group = p.recIndex ? plantings.filter((x) => x.recIndex === p.recIndex) : p.hub ? plantings.filter((x) => x.hub === p.hub) : [p];
     return (
       <div className="space-y-3 text-sm">
-        <p className="eyebrow text-violet">{p.source === "rec" ? `Посадка по рекомендации №${p.recIndex}` : "Ваша посадка"}</p>
+        <p className="eyebrow text-violet">{p.source === "rec" ? `Посадка по рекомендации №${p.recIndex}` : group.length > 1 ? "Ваша посадка · умный подбор" : "Ваша посадка"}</p>
         {group.map((g) => {
           const q = PLANT_BY_ID[g.plantId];
           return (
@@ -458,8 +462,13 @@ export function SimView({ plantId, setPlantId, placing, setPlacing, plantings, c
   const user = plantings.filter((p) => p.source === "user").length;
   return (
     <div className="space-y-4 text-sm">
-      <p className="text-muted">Выберите растение и нажмите на карту, чтобы посадить. Сетка, коридоры и цифры пересчитываются сразу.</p>
+      <p className="text-muted">Нажмите на карту в любом месте Алматы, чтобы посадить. Сетка, коридоры и цифры пересчитываются сразу.</p>
       <div role="radiogroup" aria-label="Что сажаем" className="grid grid-cols-3 gap-1.5">
+        <button type="button" role="radio" aria-checked={plantId === "auto"} onClick={() => { setPlantId("auto"); setPlacing(true); }}
+          className={`press col-span-3 flex items-center gap-3 rounded-md border p-2.5 text-left ${plantId === "auto" ? "border-violet bg-violet-soft" : "border-line hover:border-muted"}`}>
+          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-md bg-pollen text-on-pollen">✦</span>
+          <span><b className="block text-sm">Умный подбор</b><span className="text-xs text-muted">сам выберет 1–3 растения под пустые месяцы этого места, сначала сен–окт</span></span>
+        </button>
         {PLANTS.map((p) => (
           <button key={p.id} type="button" role="radio" aria-checked={plantId === p.id} onClick={() => { setPlantId(p.id); setPlacing(true); }}
             className={`flex flex-col items-center gap-1 rounded-md border p-1.5 text-center text-xs leading-tight ${plantId === p.id ? "border-violet bg-violet-soft" : "border-line hover:border-muted"}`}>
@@ -469,7 +478,7 @@ export function SimView({ plantId, setPlantId, placing, setPlacing, plantings, c
         ))}
       </div>
       <button type="button" onClick={() => setPlacing(!placing)} aria-pressed={placing} className={btn(placing ? "violet" : "secondary", "md", "w-full")}>
-        {placing ? `Режим посадки: ${PLANT_BY_ID[plantId].name}. Нажмите на карту` : "Включить режим посадки"}
+        {placing ? `Режим посадки: ${plantId === "auto" ? "умный подбор" : PLANT_BY_ID[plantId]?.name}. Нажмите на карту` : "Включить режим посадки"}
       </button>
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line">
         <Stat label={`Связность в ${MONTH_IN[corrMonth]}`} a={corrBase.reach} b={corr.reach} />

@@ -516,9 +516,26 @@ export class MapController {
     const map = this.map;
     const dark = isDark();
     if (!map.getLayer("building-3d") && map.getSource("openmaptiles")) {
-      map.addLayer({ id: "building-3d", type: "fill-extrusion", source: "openmaptiles", "source-layer": "building", minzoom: 14,
-        paint: { "fill-extrusion-color": dark ? "#26322c" : "#d9d3c6", "fill-extrusion-height": ["coalesce", ["get", "render_height"], 9], "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-opacity": 0.85 } }, this.beforeId());
+      const h: ExpressionSpecification = ["coalesce", ["get", "render_height"], 9];
+      // цвет по высоте: низкие дома темнее, высотки светлее — город читается объёмом
+      const color: ExpressionSpecification = dark
+        ? ["interpolate", ["linear"], h, 0, "#1f2a25", 20, "#2c3a33", 60, "#3d4f45", 120, "#566a5e"]
+        : ["interpolate", ["linear"], h, 0, "#d6cfc1", 20, "#e3ddd0", 60, "#efe9dd", 120, "#faf6ee"];
+      map.addLayer({ id: "building-3d", type: "fill-extrusion", source: "openmaptiles", "source-layer": "building", minzoom: 13,
+        paint: {
+          "fill-extrusion-color": color,
+          // дома «вырастают» при приближении, а не появляются скачком
+          "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 13, 0, 14.5, h],
+          "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+          "fill-extrusion-opacity": 0.92,
+          "fill-extrusion-vertical-gradient": true,
+        } }, this.beforeId());
     }
+    // мягкий свет с юго-запада и дымка на горизонте вместо пустого неба
+    map.setLight({ anchor: "map", position: [1.4, 210, 35], color: dark ? "#ffe7b8" : "#fff4dc", intensity: dark ? 0.35 : 0.45 });
+    map.setSky(dark
+      ? { "sky-color": "#0b1310", "horizon-color": "#1f3a2c", "fog-color": "#0e1a15", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.7, "fog-ground-blend": 0.55, "atmosphere-blend": 0.6 }
+      : { "sky-color": "#bfdcf2", "horizon-color": "#f4ead4", "fog-color": "#efe8d8", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.7, "fog-ground-blend": 0.6, "atmosphere-blend": 0.6 });
   }
 
   private applyTheme() {
@@ -748,7 +765,7 @@ export class MapController {
     // точки одной рекомендации показываем одним ростком
     const byHub = new Map<string, Planting[]>();
     for (const p of list) {
-      const key = p.recIndex ? `rec-${p.recIndex}` : p.id;
+      const key = p.recIndex ? `rec-${p.recIndex}` : p.hub ?? p.id;
       (byHub.get(key) ?? byHub.set(key, []).get(key)!).push(p);
     }
     for (const [key, ps] of byHub) {
@@ -840,9 +857,11 @@ export class MapController {
     map.touchPitch[on ? "enable" : "disable"]();
     if (!on) {
       if (map.getLayer("building-3d")) map.removeLayer("building-3d");
+      map.setSky({ "sky-color": "transparent", "horizon-color": "transparent", "fog-color": "transparent", "atmosphere-blend": 0 });
       this.deck?.destroy();
       this.deck = null;
       map.easeTo({ pitch: 0, bearing: 0, duration: reduceMotion() ? 0 : 800 });
+      map.once("moveend", () => { if (!this.is3D) map.setMaxPitch(65); });
       return true;
     }
     try {
@@ -851,7 +870,9 @@ export class MapController {
       this.addBuildings();
       this.deck = createDeck(map, this.model, this.recs, () => this.layers);
       this.deck.update(this.month, this.plantings);
-      map.easeTo({ pitch: 58, bearing: -24, zoom: Math.max(map.getZoom(), 15.3), duration: reduceMotion() ? 0 : 1600 });
+      // кинематографичный облёт: наклон, поворот и плавное приближение по дуге
+      map.setMaxPitch(78); // чтобы был виден горизонт с дымкой
+      map.flyTo({ center: map.getCenter(), pitch: 70, bearing: -28, zoom: Math.max(map.getZoom(), 15.4), duration: reduceMotion() ? 0 : 2400, curve: 1.2, essential: false });
       return true;
     } catch (e) {
       console.error(e);
