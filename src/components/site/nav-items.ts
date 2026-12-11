@@ -5,6 +5,7 @@ export const NAV = [
   { href: "/how", label: "Как работает" },
   { href: "/scan", label: "Скан" },
   { href: "/report", label: "Отчёт" },
+  { href: "/jury", label: "Для жюри" },
   { href: "/me", label: "Кабинет" },
   { href: "/about", label: "О проекте" },
 ];
@@ -16,4 +17,5 @@ export const HEADER_NAV = [
   { href: "/plants", label: "Растения" },
   { href: "/how", label: "Как работает" },
   { href: "/report", label: "Отчёт" },
+  { href: "/jury", label: "Для жюри" },
 ];
