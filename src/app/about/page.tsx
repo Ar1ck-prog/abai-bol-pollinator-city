@@ -29,7 +29,7 @@ export default function AboutPage() {
     <div className="wrap-page pb-8 pt-8 sm:pt-12">
       <header className="max-w-[62ch]">
         <p className="eyebrow">О проекте</p>
-        <h1 className="mt-2 text-2xl font-bold sm:text-4xl">Hungry Bee: решение кейса 3 «Hungry Bee», Abai Bol Hackathon 2026</h1>
+        <h1 className="mt-2 text-2xl font-bold sm:text-4xl">Hungry Bee: решение кейса 3 «Pollinator City», Abai Bol Hackathon 2026</h1>
         <p className="mt-3 text-muted sm:text-lg">Сервис находит места в городе, где пчёлам и другим опылителям нечего есть, и подсказывает, что и где посадить, чтобы корм был с марта по октябрь. Пилотная зона: центр Алматы вокруг парка 28 гвардейцев-панфиловцев.</p>
       </header>
 
