@@ -236,7 +236,9 @@ export class MapController {
     map.on("click", (e) => {
       if (this.placing) { this.opts.onMapClick([e.lngLat.lng, e.lngLat.lat]); return; }
       const box: [maplibregl.PointLike, maplibregl.PointLike] = [[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]];
-      const ids = ["citizen", "trees", "city-trees", "city-wood", "car", "pano", "city-picks"].filter((l) => map.getLayer(l));
+      // на масштабе всего города деревья — мелкие точки: клик открывает клетку, а не случайное дерево
+      const far = map.getZoom() < 13;
+      const ids = ["citizen", ...(far ? [] : ["trees", "city-trees", "city-wood"]), "car", "pano", "city-picks"].filter((l) => map.getLayer(l));
       const f = map.queryRenderedFeatures(box, { layers: ids })[0];
       if (f?.layer.id === "city-picks") {
         const [lng, lat] = (f.geometry as GeoJSON.Point).coordinates;

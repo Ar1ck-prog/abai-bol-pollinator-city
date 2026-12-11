@@ -478,7 +478,7 @@ export function SimView({ plantId, setPlantId, placing, setPlacing, plantings, c
         ))}
       </div>
       <button type="button" onClick={() => setPlacing(!placing)} aria-pressed={placing} className={btn(placing ? "violet" : "secondary", "md", "w-full")}>
-        {placing ? `Режим посадки: ${plantId === "auto" ? "умный подбор" : PLANT_BY_ID[plantId]?.name}. Нажмите на карту` : "Включить режим посадки"}
+        {placing ? "Посадка включена · выключить" : "Включить режим посадки"}
       </button>
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line">
         <Stat label={`Связность в ${MONTH_IN[corrMonth]}`} a={corrBase.reach} b={corr.reach} />

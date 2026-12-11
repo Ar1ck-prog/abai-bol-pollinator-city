@@ -73,7 +73,7 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
   const say = useCallback((t: string, ms = 2600, undo?: () => void) => {
     setToast({ text: t, undo, k: Date.now() });
     window.clearTimeout(toastT.current);
-    toastT.current = window.setTimeout(() => setToast(null), undo ? Math.max(ms, 5000) : ms);
+    toastT.current = window.setTimeout(() => setToast(null), undo ? Math.max(ms, 9000) : ms);
   }, []);
 
   const recs = useMemo(() => recsFromBoot(boot.recs), [boot]);
