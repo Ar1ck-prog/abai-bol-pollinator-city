@@ -57,6 +57,41 @@ const fitPadding = () => window.innerWidth >= 1024
   : { top: 68, right: 12, bottom: 190, left: 12 };
 // сетка корма полупрозрачная: под ней видны кварталы и кроны деревьев
 const HEAT_OP = 0.62;
+
+// ---------- вся Алматы: обзорная сетка 200 м вокруг детального центра (scripts/build-city.mjs) ----------
+/** Версия данных города: меняется при пересборке, чтобы браузер не взял старый файл из кэша. */
+export const CITY_V = "200m-1";
+type CityCell = [number, number, number, number, number, number, number]; // индекс, деревья, га, маска корма, наблюдений, район, зелёная
+interface CityData { origin: [number, number]; mPerDeg: [number, number]; cellM: number; cols: number; bbox: [number, number, number, number]; cells: CityCell[] }
+let cityPromise: Promise<{ city: CityData; cells: GeoJSON.FeatureCollection; trees: GeoJSON.FeatureCollection } | null> | null = null;
+/** Город грузится один раз и после карты центра; ячейки и деревья внутри детального района не дублируем. */
+function loadCity(bbox: [number, number, number, number]) {
+  cityPromise ??= (async () => {
+    try {
+      const [city, pts] = await Promise.all([
+        fetch(`/data/city.json?v=${CITY_V}`).then((r) => r.json()) as Promise<CityData>,
+        fetch(`/data/city-trees.json?v=${CITY_V}`).then((r) => r.json()) as Promise<[number, number, number, number?][]>,
+      ]);
+      const [w, s, e, n] = bbox;
+      const inCentre = (lng: number, lat: number) => lng > w && lng < e && lat > s && lat < n;
+      const [lng0, lat0] = city.origin, [mx, my] = city.mPerDeg, c = city.cellM;
+      const ll = (x: number, y: number) => [lng0 + x / mx, lat0 - y / my];
+      const cells: GeoJSON.Feature[] = [];
+      for (const [i, , , food, , , green] of city.cells) {
+        const x = (i % city.cols) * c, y = Math.floor(i / city.cols) * c;
+        const [cx, cy] = ll(x + c / 2, y + c / 2);
+        if (inCentre(cx, cy)) continue;
+        cells.push({ type: "Feature", properties: { food, green }, geometry: { type: "Polygon", coordinates: [[ll(x, y), ll(x + c, y), ll(x + c, y + c), ll(x, y + c), ll(x, y)]] } });
+      }
+      const trees: GeoJSON.Feature[] = [];
+      for (const [lng, lat, v, b] of pts) if (!inCentre(lng, lat)) trees.push({ type: "Feature", properties: { v, b: b ?? 0 }, geometry: { type: "Point", coordinates: [lng, lat] } });
+      return { city, cells: { type: "FeatureCollection", features: cells }, trees: { type: "FeatureCollection", features: trees } };
+    } catch { cityPromise = null; return null; }
+  })();
+  return cityPromise;
+}
+/** Бит месяца m в маске свойства prop. */
+const bit = (prop: string, m: number): ExpressionSpecification => ["!=", ["%", ["floor", ["/", ["get", prop], 2 ** (m - 1)]], 2], 0];
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function hexA(hex: string, a: number) {
@@ -140,6 +175,7 @@ export class MapController {
       fadeDuration: 0,
     });
     this.map.touchZoomRotate.disableRotation(); // щипок масштабирует, но не крутит
+    if (process.env.NODE_ENV !== "production" && !opts.passive) (window as unknown as { __hbMap?: maplibregl.Map }).__hbMap = this.map; // для отладки в dev
     this.map.getCanvas().setAttribute("aria-label", opts.passive ? "Карта для сравнения месяцев" : "Карта: перетаскивание сдвигает, плюс и минус масштабируют, стрелки двигают карту");
     this.map.setStyle(isDark() ? STYLE.dark : STYLE.light, { transformStyle: pruneStyle as never });
     this.map.on("style.load", () => { if (this.map.getSource("openmaptiles")) this.addOverlay(); });
@@ -310,6 +346,7 @@ export class MapController {
     map.addLayer({ id: "route-bridge", type: "circle", source: "route", filter: ["==", ["get", "kind"], "bridge"], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 3, 17, 7], "circle-color": token("--surface"), "circle-stroke-color": "#ffb81c", "circle-stroke-width": 2 } });
     map.addLayer({ id: "sel", type: "circle", source: "sel", paint: { "circle-radius": ["get", "r"], "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": token("--violet"), "circle-stroke-width": 2.5 } });
     if (this.is3D) this.addBuildings();
+    this.addCity();
     this.applyMonth(true);
     this.applyLayers();
     this.applySelection();
@@ -317,6 +354,46 @@ export class MapController {
     if (this.layers.has("car")) this.ensureExtra("car");
     if (this.layers.has("pano")) this.ensureExtra("pano");
     this.opts.onReady();
+  }
+
+  /** Вся Алматы под детальным центром: те же цвета корма и штриховка, деревья точками. */
+  private async addCity() {
+    const data = await loadCity(this.boot.meta.bbox as [number, number, number, number]);
+    const map = this.map;
+    if (!data || this.destroyed || !map.getLayer("heat-a") || map.getSource("city-cells")) return;
+    const [w, s, e, n] = data.city.bbox;
+    map.setMaxBounds([[w - 0.03, s - 0.02], [e + 0.03, n + 0.02]]);
+    map.setMinZoom(10);
+    const dark = isDark();
+    map.addSource("city-cells", { type: "geojson", data: data.cells });
+    map.addSource("city-trees", { type: "geojson", data: data.trees });
+    // слои города кладём под слои центра: центр всегда сверху и детальнее
+    map.addLayer({ id: "city-heat", type: "fill", source: "city-cells", filter: ["==", ["get", "green"], 1], paint: { "fill-color": hexA(token("--heat-0"), 0.32), "fill-opacity": HEAT_OP, "fill-antialias": false } }, "heat-a");
+    map.addLayer({ id: "city-hatch", type: "fill", source: "city-cells", paint: { "fill-pattern": "hatch", "fill-opacity": 0.55 } }, "heat-a");
+    map.addLayer({ id: "city-canopy", type: "circle", source: "city-trees", minzoom: 12, paint: {
+      "circle-color": dark ? "#3c5a3f" : "#7d9b6f", "circle-blur": 0.55, "circle-opacity": dark ? 0.8 : 0.6,
+      "circle-radius": ["interpolate", ["exponential", 1.6], ["zoom"], 13, 3.2, 16, 11, 18.5, 30],
+    } }, "heat-a");
+    map.addLayer({ id: "city-trees", type: "circle", source: "city-trees", paint: {
+      "circle-color": ["match", ["get", "v"], 1, token("--t0"), 2, token("--t1"), 3, token("--t2"), 4, token("--t3"), token("--muted")],
+      "circle-opacity": ["case", [">", ["get", "v"], 0], 1, 0.45],
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, ["case", [">", ["get", "v"], 0], 1.4, 0.5], 13, ["case", [">", ["get", "v"], 0], 1.8, 1.3], 16, ["case", [">", ["get", "v"], 0], 4, 3.2], 18.5, ["case", [">", ["get", "v"], 0], 9, 7]],
+    } }, "heat-a");
+    this.applyMonth(true);
+    this.applyLayers();
+  }
+
+  private applyCityMonth(m: number, showHeat: boolean) {
+    const map = this.map;
+    if (!map.getLayer("city-heat")) return;
+    const food = bit("food", m);
+    // корм есть — цвет «есть», нет — цвет «нет» и штриховка, как в центре
+    map.setPaintProperty("city-heat", "fill-color", ["case", food, hexA(token("--heat-2"), 0.42), hexA(token("--heat-0"), 0.32)]);
+    map.setFilter("city-hatch", ["all", ["==", ["get", "green"], 1], ["!", food]]);
+    map.setLayoutProperty("city-heat", "visibility", showHeat ? "visible" : "none");
+    map.setLayoutProperty("city-hatch", "visibility", showHeat ? "visible" : "none");
+    map.setPaintProperty("city-trees", "circle-stroke-width", ["case", ["all", [">=", ["get", "v"], 2], bit("b", m)], 0.9, 0]);
+    map.setPaintProperty("city-trees", "circle-stroke-color", token("--ink"));
   }
 
   /** Объёмные здания нужны только в 3D: в 2D их не рисуем вовсе. */
@@ -363,6 +440,7 @@ export class MapController {
     }
     map.setFilter("heat-hatch", ["==", ["get", `h${m}`], 0]);
     map.setLayoutProperty("heat-hatch", "visibility", showHeat ? "visible" : "none");
+    this.applyCityMonth(m, showHeat);
     const on: ExpressionSpecification = ["all", [">=", V, 1], bloomsIn(m)];
     const bare: ExpressionSpecification = winter ? ["==", CONIFER, 0] : ["boolean", false];
     map.setPaintProperty("trees", "circle-opacity", ["case", bare, 0, on, 1, 0.42]);
@@ -416,6 +494,8 @@ export class MapController {
     vis("trees", this.layers.has("trees"));
     vis("tree-canopy", this.layers.has("trees"));
     vis("tree-bloom", this.layers.has("trees"));
+    vis("city-trees", this.layers.has("trees"));
+    vis("city-canopy", this.layers.has("trees"));
     vis("citizen", this.layers.has("citizen"));
     vis("drone-fill", this.layers.has("drone"));
     vis("drone-line", this.layers.has("drone"));

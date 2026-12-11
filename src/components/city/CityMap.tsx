@@ -67,7 +67,7 @@ export function CityMap({ gaps }: { gaps: number[] }) {
 
   useEffect(() => {
     let dead = false;
-    fetch("/data/city.json").then((r) => r.json()).then((j: City) => { if (!dead) setCity(j); }).catch(() => setErr(true));
+    fetch("/data/city.json?v=200m-1").then((r) => r.json()).then((j: City) => { if (!dead) setCity(j); }).catch(() => setErr(true));
     return () => { dead = true; };
   }, []);
 
@@ -91,7 +91,7 @@ export function CityMap({ gaps }: { gaps: number[] }) {
         m.addLayer({ id: "cells-hatch", type: "fill", source: "cells", filter: hatchFilter(month), minzoom: 11.5, paint: { "fill-pattern": "hatch", "fill-opacity": 0.7 } }, first);
         m.addLayer({ id: "cells-line", type: "line", source: "cells", minzoom: 12, paint: { "line-color": "#0d0d0c", "line-width": 0.5, "line-opacity": 0.5 } }, first);
         // деревья: все точки из OSM и подтверждённые виды поверх; цветущие в выбранный месяц светятся
-        fetch("/data/city-trees.json").then((r) => r.json()).then((pts: [number, number, number, number?][]) => {
+        fetch("/data/city-trees.json?v=200m-1").then((r) => r.json()).then((pts: [number, number, number, number?][]) => {
           if (!m.getStyle()) return;
           m.addSource("trees", { type: "geojson", data: { type: "FeatureCollection", features: pts.map(([lng, lat, v, b]) => ({ type: "Feature", properties: { v, b: b ?? 0 }, geometry: { type: "Point", coordinates: [lng, lat] } })) } });
           m.addLayer({ id: "tree-bloom", type: "circle", source: "trees", filter: ["all", [">=", ["get", "v"], 2], has("b", monthRef.current)], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 3, 16, 12], "circle-color": "#ffb81c", "circle-opacity": 0.35, "circle-blur": 0.6 } }, first);
