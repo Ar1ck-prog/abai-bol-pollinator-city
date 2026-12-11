@@ -60,7 +60,7 @@ const HEAT_OP = 0.62;
 
 // ---------- вся Алматы: обзорная сетка 200 м вокруг детального центра (scripts/build-city.mjs) ----------
 /** Версия данных города: меняется при пересборке, чтобы браузер не взял старый файл из кэша. */
-export const CITY_V = "200m-1";
+export const CITY_V = "200m-2";
 type CityCell = [number, number, number, number, number, number, number]; // индекс, деревья, га, маска корма, наблюдений, район, зелёная
 interface CityData { origin: [number, number]; mPerDeg: [number, number]; cellM: number; cols: number; bbox: [number, number, number, number]; cells: CityCell[] }
 let cityPromise: Promise<{ city: CityData; cells: GeoJSON.FeatureCollection; trees: GeoJSON.FeatureCollection } | null> | null = null;
@@ -70,7 +70,7 @@ function loadCity(bbox: [number, number, number, number]) {
     try {
       const [city, pts] = await Promise.all([
         fetch(`/data/city.json?v=${CITY_V}`).then((r) => r.json()) as Promise<CityData>,
-        fetch(`/data/city-trees.json?v=${CITY_V}`).then((r) => r.json()) as Promise<[number, number, number, number?][]>,
+        fetch(`/data/city-trees.json?v=${CITY_V}`).then((r) => r.json()) as Promise<[number, number, number, string?][]>,
       ]);
       const [w, s, e, n] = bbox;
       const inCentre = (lng: number, lat: number) => lng > w && lng < e && lat > s && lat < n;
@@ -84,7 +84,17 @@ function loadCity(bbox: [number, number, number, number]) {
         cells.push({ type: "Feature", properties: { food, green }, geometry: { type: "Polygon", coordinates: [[ll(x, y), ll(x + c, y), ll(x + c, y + c), ll(x, y + c), ll(x, y)]] } });
       }
       const trees: GeoJSON.Feature[] = [];
-      for (const [lng, lat, v, b] of pts) if (!inCentre(lng, lat)) trees.push({ type: "Feature", properties: { v, b: b ?? 0 }, geometry: { type: "Point", coordinates: [lng, lat] } });
+      // свойства как у деревьев центра, чтобы панель «Точка» показывала их так же: вид, где растёт, источник
+      let id = 1_000_000;
+      for (const [lng, lat, ctx, s] of pts) {
+        if (inCentre(lng, lat)) continue;
+        const sp = TREE_SPECIES[s ?? "nv"] ?? TREE_SPECIES.nv;
+        trees.push({
+          type: "Feature", id: id++,
+          properties: { s: s ?? "nv", c: ctx === 1 ? 1 : 0, src: ctx === 2 ? 16 : 0, st: -1, pk: -1, val: sp.unknown ? -1 : sp.value, b: sp.bloom.reduce((a, m) => a | (1 << (m - 1)), 0), cf: sp.conifer ? 1 : 0 },
+          geometry: { type: "Point", coordinates: [lng, lat] },
+        });
+      }
       return { city, cells: { type: "FeatureCollection", features: cells }, trees: { type: "FeatureCollection", features: trees } };
     } catch { cityPromise = null; return null; }
   })();
@@ -217,11 +227,11 @@ export class MapController {
     map.on("click", (e) => {
       if (this.placing) { this.opts.onMapClick([e.lngLat.lng, e.lngLat.lat]); return; }
       const box: [maplibregl.PointLike, maplibregl.PointLike] = [[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]];
-      const ids = ["citizen", "trees", "car", "pano"].filter((l) => map.getLayer(l));
+      const ids = ["citizen", "trees", "city-trees", "car", "pano"].filter((l) => map.getLayer(l));
       const f = map.queryRenderedFeatures(box, { layers: ids })[0];
       if (f) {
         const id = Number(f.id ?? f.properties?.id);
-        if (f.layer.id === "trees" || f.layer.id === "citizen") {
+        if (f.layer.id === "trees" || f.layer.id === "citizen" || f.layer.id === "city-trees") {
           const g = f.geometry as GeoJSON.Point;
           return this.opts.onSelect({ kind: "tree", id, lngLat: g.coordinates as [number, number], props: f.properties as never });
         }
@@ -230,7 +240,7 @@ export class MapController {
       const cell = this.cellAt(e.lngLat.lng, e.lngLat.lat);
       this.opts.onSelect(cell >= 0 ? { kind: "cell", id: cell } : null);
     });
-    for (const l of ["trees", "citizen", "car", "pano"]) {
+    for (const l of ["trees", "city-trees", "citizen", "car", "pano"]) {
       map.on("mouseenter", l, () => { if (!this.placing) map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", l, () => { map.getCanvas().style.cursor = this.placing ? "crosshair" : ""; });
     }
@@ -374,10 +384,17 @@ export class MapController {
       "circle-color": dark ? "#3c5a3f" : "#7d9b6f", "circle-blur": 0.55, "circle-opacity": dark ? 0.8 : 0.6,
       "circle-radius": ["interpolate", ["exponential", 1.6], ["zoom"], 13, 3.2, 16, 11, 18.5, 30],
     } }, "heat-a");
+    const VAL: ExpressionSpecification = ["get", "val"];
+    // цветение, как в центре: янтарный ореол у полезных деревьев, которые цветут в выбранном месяце
+    map.addLayer({ id: "city-bloom", type: "circle", source: "city-trees", filter: ["all", [">=", VAL, 1], bit("b", this.month)], paint: {
+      "circle-color": "#ffb81c", "circle-blur": 1, "circle-opacity": 0.55,
+      "circle-radius": ["interpolate", ["exponential", 1.6], ["zoom"], 11, 3, 13, 6, 16, 18, 18.5, 46],
+    } }, "heat-a");
     map.addLayer({ id: "city-trees", type: "circle", source: "city-trees", paint: {
-      "circle-color": ["match", ["get", "v"], 1, token("--t0"), 2, token("--t1"), 3, token("--t2"), 4, token("--t3"), token("--muted")],
-      "circle-opacity": ["case", [">", ["get", "v"], 0], 1, 0.45],
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, ["case", [">", ["get", "v"], 0], 1.4, 0.5], 13, ["case", [">", ["get", "v"], 0], 1.8, 1.3], 16, ["case", [">", ["get", "v"], 0], 4, 3.2], 18.5, ["case", [">", ["get", "v"], 0], 9, 7]],
+      "circle-color": ["match", VAL, -1, token("--muted"), 0, token("--t0"), 1, token("--t1"), 2, token("--t2"), token("--t3")],
+      "circle-opacity": ["case", ["<", VAL, 0], 0.45, 1],
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, ["case", [">=", VAL, 0], 1.4, 0.5], 13, ["case", [">=", VAL, 2], 1.8, 1.3], 16, ["case", [">=", VAL, 2], 4, 3.2], 18.5, ["case", [">=", VAL, 2], 9, 7]],
+      "circle-stroke-color": token("--ink"),
     } }, "heat-a");
     this.applyMonth(true);
     this.applyLayers();
@@ -392,8 +409,14 @@ export class MapController {
     map.setFilter("city-hatch", ["all", ["==", ["get", "green"], 1], ["!", food]]);
     map.setLayoutProperty("city-heat", "visibility", showHeat ? "visible" : "none");
     map.setLayoutProperty("city-hatch", "visibility", showHeat ? "visible" : "none");
-    map.setPaintProperty("city-trees", "circle-stroke-width", ["case", ["all", [">=", ["get", "v"], 2], bit("b", m)], 0.9, 0]);
-    map.setPaintProperty("city-trees", "circle-stroke-color", token("--ink"));
+    // как в центре: цветущие полезные — яркие с обводкой, остальные приглушены; зимой у лиственных нет кроны
+    const winter = seasonOf(m) === "winter" || m === 11;
+    const on: ExpressionSpecification = ["all", [">=", ["get", "val"], 1], bit("b", m)];
+    const bare: ExpressionSpecification = winter ? ["==", ["get", "cf"], 0] : ["boolean", false];
+    map.setFilter("city-bloom", on);
+    map.setPaintProperty("city-trees", "circle-opacity", ["case", bare, 0, on, 1, ["<", ["get", "val"], 0], 0.45, 0.6]);
+    map.setPaintProperty("city-trees", "circle-stroke-width", ["case", bare, 0, on, 0.9, 0]);
+    map.setPaintProperty("city-canopy", "circle-opacity", ["case", bare, 0.1, isDark() ? 0.8 : 0.6]);
   }
 
   /** Объёмные здания нужны только в 3D: в 2D их не рисуем вовсе. */
@@ -495,6 +518,7 @@ export class MapController {
     vis("tree-canopy", this.layers.has("trees"));
     vis("tree-bloom", this.layers.has("trees"));
     vis("city-trees", this.layers.has("trees"));
+    vis("city-bloom", this.layers.has("trees"));
     vis("city-canopy", this.layers.has("trees"));
     vis("citizen", this.layers.has("citizen"));
     vis("drone-fill", this.layers.has("drone"));

@@ -5,6 +5,7 @@
 import type { ExpressionSpecification, Map as MLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
+import { TREE_SPECIES } from "@/lib/species";
 
 const MN = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
 const SHOWN = [3, 4, 5, 6, 7, 8, 9, 10];
@@ -67,7 +68,7 @@ export function CityMap({ gaps }: { gaps: number[] }) {
 
   useEffect(() => {
     let dead = false;
-    fetch("/data/city.json?v=200m-1").then((r) => r.json()).then((j: City) => { if (!dead) setCity(j); }).catch(() => setErr(true));
+    fetch("/data/city.json?v=200m-2").then((r) => r.json()).then((j: City) => { if (!dead) setCity(j); }).catch(() => setErr(true));
     return () => { dead = true; };
   }, []);
 
@@ -91,7 +92,12 @@ export function CityMap({ gaps }: { gaps: number[] }) {
         m.addLayer({ id: "cells-hatch", type: "fill", source: "cells", filter: hatchFilter(month), minzoom: 11.5, paint: { "fill-pattern": "hatch", "fill-opacity": 0.7 } }, first);
         m.addLayer({ id: "cells-line", type: "line", source: "cells", minzoom: 12, paint: { "line-color": "#0d0d0c", "line-width": 0.5, "line-opacity": 0.5 } }, first);
         // деревья: все точки из OSM и подтверждённые виды поверх; цветущие в выбранный месяц светятся
-        fetch("/data/city-trees.json?v=200m-1").then((r) => r.json()).then((pts: [number, number, number, number?][]) => {
+        fetch("/data/city-trees.json?v=200m-2").then((r) => r.json()).then((raw: [number, number, number, string?][]) => {
+          // v: 0 — вид неизвестен, 1..4 — польза для пчёл + 1; b — маска цветения
+          const pts = raw.map(([lng, lat, , s]) => {
+            const sp = s ? TREE_SPECIES[s] : undefined;
+            return [lng, lat, sp && !sp.unknown ? sp.value + 1 : 0, sp ? sp.bloom.reduce((a, m) => a | (1 << (m - 1)), 0) : 0] as const;
+          });
           if (!m.getStyle()) return;
           m.addSource("trees", { type: "geojson", data: { type: "FeatureCollection", features: pts.map(([lng, lat, v, b]) => ({ type: "Feature", properties: { v, b: b ?? 0 }, geometry: { type: "Point", coordinates: [lng, lat] } })) } });
           m.addLayer({ id: "tree-bloom", type: "circle", source: "trees", filter: ["all", [">=", ["get", "v"], 2], has("b", monthRef.current)], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 3, 16, 12], "circle-color": "#ffb81c", "circle-opacity": 0.35, "circle-blur": 0.6 } }, first);

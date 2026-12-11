@@ -113,7 +113,7 @@ const green = await overpass("green", `[out:json][timeout:600];${AREA}(
 );out geom qt;`);
 
 const t = new Int32Array(N), g = new Float64Array(N);
-// точки деревьев для карты: [lng, lat, вид] (0 — вид не подтверждён), отдельным файлом, грузится по запросу
+// точки деревьев для карты: [lng, lat, где, вид?]; где: 0 — отдельное дерево OSM, 1 — ряд деревьев, 2 — наблюдение GBIF (тогда есть ключ вида)
 const pts = [];
 const r5 = (v) => Math.round(v * 1e5) / 1e5;
 for (const e of trees.elements) { const i = cellOf(e.lon, e.lat); if (i >= 0) { t[i]++; pts.push([r5(e.lon), r5(e.lat), 0]); } }
@@ -128,7 +128,7 @@ for (const e of rowsW.elements) {
       const f = (s + 0.5) / n;
       const lon = p[k - 1].lon + (p[k].lon - p[k - 1].lon) * f, lat = p[k - 1].lat + (p[k].lat - p[k - 1].lat) * f;
       const i = cellOf(lon, lat);
-      if (i >= 0) { t[i]++; rowTrees++; pts.push([r5(lon), r5(lat), 0]); }
+      if (i >= 0) { t[i]++; rowTrees++; pts.push([r5(lon), r5(lat), 1]); }
     }
   }
 }
@@ -220,7 +220,7 @@ for (const [lng, lat, s] of obs) {
   obsIn++;
   vcount[i]++;
   const [v, bloom] = SP[s];
-  pts.push([r5(lng), r5(lat), v + 1, bloom.reduce((a, m) => a | (1 << (m - 1)), 0)]); // польза 1..4 и маска цветения
+  pts.push([r5(lng), r5(lat), 2, s]); // вид подтверждён наблюдением GBIF
   if (v >= 1) for (const m of bloom) food[i] |= 1 << (m - 1);
 }
 
