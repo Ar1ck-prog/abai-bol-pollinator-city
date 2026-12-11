@@ -4,7 +4,7 @@ import { CREDITS, PLANT_BY_ID, TREE_SPECIES } from "@/lib/species";
 
 export const metadata: Metadata = {
   title: "О проекте и команде",
-  description: "Команда Hungry Bee на Abai Bol Hackathon 2026, источники данных, лицензии фото и что в прототипе смоделировано.",
+  description: "Проект Hungry Bee команды Ctrl+Alt+Win на Abai Bol Hackathon 2026, источники данных, лицензии фото и что в прототипе смоделировано.",
   alternates: { canonical: "/about" },
 };
 
