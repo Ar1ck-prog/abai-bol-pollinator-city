@@ -21,7 +21,7 @@ const isActive = (path: string, href: string) => (href === "/" ? path === "/" : 
 export function Mark({ size = 24 }: { size?: number }) {
   return (
     <span aria-hidden className="grid shrink-0 place-items-center rounded-[6px] bg-pollen font-semibold text-on-pollen"
-      style={{ width: size, height: size, fontSize: size * 0.54 }}>H</span>
+      style={{ width: size, height: size, fontSize: size >= 32 ? 16 : 14 }}>H</span>
   );
 }
 
@@ -34,23 +34,23 @@ export function Header() {
   return (
     <header className="no-print sticky top-0 z-40 border-b border-line bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
       <div className="wrap-page flex h-16 items-center justify-between gap-4 lg:grid lg:h-[72px] lg:grid-cols-[1fr_auto_1fr]">
-        <Link href="/" className="flex items-center gap-2.5 justify-self-start text-[1.05rem] font-medium tracking-[-0.01em]" aria-label="Hungry Bee, на главную">
+        <Link href="/" className="flex items-center gap-2 justify-self-start text-base font-medium tracking-[-0.01em]" aria-label="Hungry Bee, на главную">
           <Mark /> Hungry Bee
         </Link>
         <nav aria-label="Разделы" className="hidden items-center gap-1 lg:flex">
           {HEADER_NAV.map((n) => (
             <Link key={n.href} href={n.href} aria-current={isActive(path, n.href) ? "page" : undefined}
-              className="rounded-md px-3 py-2 text-[15px] font-medium text-ink/85 hover:text-ink aria-[current=page]:text-pollen">
+              className="rounded-md px-3 py-2 text-sm font-medium text-ink/85 hover:text-ink aria-[current=page]:text-pollen">
               {n.label}
             </Link>
           ))}
         </nav>
         <div className="flex items-center gap-2 justify-self-end">
           <Link href="/me" aria-current={isActive(path, "/me") ? "page" : undefined}
-            className="hidden min-h-11 items-center px-3 text-[15px] font-medium text-ink/85 hover:text-ink aria-[current=page]:text-pollen lg:inline-flex">
+            className="hidden min-h-11 items-center px-3 text-sm font-medium text-ink/85 hover:text-ink aria-[current=page]:text-pollen lg:inline-flex">
             Кабинет
           </Link>
-          <Link href="/map" className="hidden min-h-11 items-center gap-2 rounded-[10px] bg-pollen px-4 text-[15px] font-medium text-on-pollen transition-transform hover:-translate-y-px hover:bg-[#ffc94d] active:translate-y-px lg:inline-flex">
+          <Link href="/map" className="hidden min-h-11 items-center gap-2 rounded-[10px] bg-pollen px-4 text-sm font-medium text-on-pollen transition-transform hover:-translate-y-px hover:bg-[#ffc94d] active:translate-y-px lg:inline-flex">
             Открыть карту <span aria-hidden>→</span>
           </Link>
           <button type="button" className="grid size-11 place-items-center rounded-md border border-line bg-surface lg:hidden"

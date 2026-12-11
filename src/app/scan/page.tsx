@@ -15,7 +15,7 @@ export default function ScanPage() {
       <div className="wrap-page pb-8 pt-10 sm:pt-20">
         <div className="mb-10 max-w-[62ch]">
           <p className="eyebrow">Жителям</p>
-          <h1 className="page-title mt-3 text-4xl font-bold leading-[1.05] sm:text-6xl">Сфотографируйте улицу — <em>получите баллы</em></h1>
+          <h1 className="page-title mt-3 text-4xl font-bold leading-[1.05] sm:text-6xl">Сфотографируйте улицу и получите баллы</h1>
           <p className="mt-4 text-muted sm:text-lg">ИИ найдёт на снимке деревья и цветники, отметит, полезны ли они пчёлам, и подскажет, что посадить. Фото с координатами уточняют карту района.</p>
         </div>
         <ScanApp aiReady={hasGeminiKey()} />

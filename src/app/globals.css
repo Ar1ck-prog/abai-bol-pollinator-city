@@ -61,7 +61,7 @@
 
   --font-display: var(--font-geist), "Segoe UI", system-ui, sans-serif;
   --font-sans: var(--font-geist), "Segoe UI", system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, Consolas, monospace;
+  --font-mono: var(--font-geist), "Segoe UI", system-ui, sans-serif;
 
   --text-xs: 0.75rem;
   --text-xs--line-height: 1rem;
@@ -98,7 +98,9 @@ body {
   font-size: 1rem;
   line-height: 1.625;
   -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
 }
+.maplibregl-map { font-family: var(--font-sans); }
 h1,
 h2,
 h3 {
@@ -144,12 +146,9 @@ h3 {
 /* Фон внутренних страниц: фото растворяется в цвете сайта, сверху тёплый свет */
 .page-backdrop { position: absolute; inset: 0 0 auto; height: min(640px, 90vh); z-index: -1; overflow: hidden; pointer-events: none; }
 .page-backdrop img { width: 100%; height: 100%; object-fit: cover; opacity: .42; filter: saturate(.95) contrast(1.05);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.55) 50%, transparent 100%); mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.55) 50%, transparent 100%);
-  animation: ken-burns 30s ease-out both; }
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.55) 50%, transparent 100%); mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.55) 50%, transparent 100%); }
 .page-backdrop::before { content: ""; position: absolute; inset: 0; z-index: 1;
   background: linear-gradient(90deg, var(--bg) 0%, color-mix(in oklab, var(--bg) 55%, transparent) 45%, transparent 75%); }
-.page-backdrop::after { content: ""; position: absolute; inset: -20% -10% auto auto; width: 70%; height: 120%; z-index: 1;
-  background: radial-gradient(closest-side, rgba(255,184,28,.16), transparent 70%); }
 :root[data-theme="light"] .page-backdrop img { opacity: .3; }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .page-backdrop img { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .page-backdrop img { animation: none; } }
@@ -192,19 +191,6 @@ body:has(#map-root) .site-footer { display: none; }
   to { opacity: 1; transform: none; }
 }
 
-/* Появление секций при прокрутке: только opacity и transform, без JS */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .reveal {
-      animation: reveal-in linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 40%;
-    }
-  }
-}
-@keyframes reveal-in {
-  from { opacity: 0; transform: translateY(18px); }
-}
 
 /* История «как работает»: анимации идут только в активной сцене */
 .story-scene:not(.is-active) *,
@@ -432,14 +418,8 @@ body:has(.slides) header { background: rgba(11,19,15,.6); -webkit-backdrop-filte
 }
 
 /* ── Страница «Как работает»: тот же зелёный мир, соты и стекло, что на главной ── */
-.how-atmo { position: relative; isolation: isolate;
-  background: radial-gradient(70% 45% at 15% 0%, color-mix(in srgb, #2f7a4f 30%, transparent), transparent 70%),
-              radial-gradient(50% 35% at 100% 12%, rgba(255,184,28,.10), transparent 70%); }
-.how-atmo::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 560px; z-index: -1; pointer-events: none; opacity: .5;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 1 54 16v30L28 61 2 46V16zM28 61v36' fill='none' stroke='%23f2b632' stroke-opacity='.16'/%3E%3C/svg%3E");
-  -webkit-mask-image: linear-gradient(to bottom, #000, transparent); mask-image: linear-gradient(to bottom, #000, transparent); }
-.how-card { border-radius: 18px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 72%, transparent);
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+.how-atmo { position: relative; isolation: isolate; }
+.how-card { border-radius: 16px; border: 1px solid var(--line); background: var(--surface); }
 .how-limits { border-left: 4px solid var(--pollen); }
 
 /* пчёлы на карте: летят по ароматному маршруту между точками посадки */

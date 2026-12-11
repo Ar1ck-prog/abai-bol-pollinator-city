@@ -17,7 +17,7 @@ export default function PlantsPage() {
       <div className="wrap-page pb-8 pt-10 sm:pt-20">
         <div className="mb-10 max-w-[62ch]">
           <p className="eyebrow">Что сажать</p>
-          <h1 className="page-title mt-3 text-4xl font-bold leading-[1.05] sm:text-6xl">Медоносы <em>для центра Алматы</em></h1>
+          <h1 className="page-title mt-3 text-4xl font-bold leading-[1.05] sm:text-6xl">Медоносы для центра Алматы</h1>
           <p className="mt-4 text-muted sm:text-lg">
             Растения, которые выдерживают городской климат и кормят пчёл. Красным в календаре отмечены месяцы, когда пчёлам в районе сейчас нечего есть: {monthsInText(s.gapMonths)}. Рекомендации на карте подбираются только из этого списка.
           </p>

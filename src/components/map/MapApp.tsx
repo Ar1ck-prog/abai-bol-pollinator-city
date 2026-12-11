@@ -421,7 +421,7 @@ function Coach({ onStart }: { onStart: () => void }) {
   ];
   return (
     <div role="dialog" aria-label="Как читать карту" className="coach absolute left-3 right-3 top-[72px] z-20 max-w-sm rounded-xl border border-pollen/40 bg-surface/95 p-4 shadow-float backdrop-blur sm:right-auto">
-      <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-pollen">Как читать карту</p>
+      <p className="font-mono text-xs uppercase tracking-[0.18em] text-pollen">Как читать карту</p>
       <ol className="mt-3 grid gap-2.5">
         {steps.map(([t, d], i) => (
           <li key={t} className="flex gap-3 text-sm">

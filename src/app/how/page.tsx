@@ -71,7 +71,7 @@ export default function HowPage() {
       {/* ограничения — заметно и в начале, а не в конце */}
       <aside id="limits" aria-labelledby="limits-h" className="how-card how-limits mt-6 max-w-4xl scroll-mt-24 p-5 sm:p-6">
         <h2 id="limits-h" className="text-xl font-semibold sm:text-2xl">Ограничения, о которых мы знаем</h2>
-        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[15px]">
+        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-base">
           <li>Вид подтверждён только у {s.identified} из {s.trees.toLocaleString("ru-RU")} деревьев (наблюдения GBIF, фото жителей). Остальные не считаются ни полезными, ни бесполезными, поэтому корм по району занижен.</li>
           <li>Радиус {FORAGE_R} м и порог {BEE_REACH} м общие для всех пчёл; у шмелей и медоносной пчелы дальность больше.</li>
           <li>Клумба в модели весит как одно дерево той же ценности, так что эффект посадок мы скорее занижаем.</li>
@@ -125,7 +125,7 @@ export default function HowPage() {
             <p>ИИ только узнаёт растение на фото: вид выбирается из нашей базы (15 деревьев и 12 медоносов). Ценность для пчёл и месяцы цветения берём из базы, а не из ответа модели, поэтому один и тот же вид всегда получает одну оценку. В отчёте для акимата цифры и адреса тоже из наших расчётов, ИИ пишет только связный текст.</p>
             <details className="more how-card px-4 py-3">
               <summary className="flex cursor-pointer items-center justify-between gap-3 font-semibold">Для разработчиков</summary>
-              <div className="mt-3 space-y-3 text-[15px] text-muted">
+              <div className="mt-3 space-y-3 text-base text-muted">
                 <p>Фото уходит на роут <code className="font-mono text-sm">/api/analyze</code>; ключ ИИ хранится только на сервере. Сервер отправляет снимок в Gemini Vision со строгой JSON-схемой ответа: вид, тип (дерево, куст, цветник), состояние, цветёт ли сейчас, рамка в процентах кадра.</p>
                 <p>Если модель перегружена (ответ 503), сервер переключается на следующую в цепочке; если первая молчит 7 секунд, параллельно стартует вторая. Без ключа сайт показывает пример сканирования и прямо об этом пишет. Отчёт: <code className="font-mono text-sm">/api/report</code>.</p>
               </div>

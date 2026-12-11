@@ -1,14 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist } from "next/font/google";
 import { ViewTransition } from "react";
 import { Footer } from "@/components/site/Footer";
 import { Header, TabBar } from "@/components/site/Nav";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
-// Один шрифт на весь сайт: Geist для заголовков и текста, Geist Mono для цифр и подписей
+// Один шрифт на весь сайт: Geist для заголовков, текста и цифр (цифры моноширинные через tabular-nums)
 const geist = Geist({ variable: "--font-geist", subsets: ["latin", "cyrillic"], display: "swap" });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin", "cyrillic"], display: "swap", preload: false });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -33,7 +32,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ru" className={`${geist.variable} ${geistMono.variable}`}>
+    <html lang="ru" className={geist.variable}>
       <body className="flex min-h-dvh flex-col">
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-ink focus:px-4 focus:py-2 focus:text-bg">
           Перейти к содержимому
