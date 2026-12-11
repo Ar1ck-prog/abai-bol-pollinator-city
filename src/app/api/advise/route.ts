@@ -45,7 +45,7 @@ export async function POST(req: Request) {
   const template = !pick.length
     ? `${where}: корм здесь уже есть с марта по октябрь. Лучше помочь соседним кварталам, где осенью пусто.`
     : `${where}: ${on.length ? `корм есть в ${monthsText(on)}, пусто — ${monthsText(gaps)}` : "подтверждённого корма для пчёл нет ни в одном месяце сезона"}. ` +
-      `Посадите ${pick.map((p) => p.name.toLowerCase()).join(", ")}: это закроет ${monthsText(closes(pick.map((p) => p.id)))}.` +
+      `Что посадить: ${pick.map((p) => p.name.toLowerCase()).join(", ")} — это закроет ${monthsText(closes(pick.map((p) => p.id)))}.` +
       (!verified && trees ? " Виды деревьев здесь не подтверждены — сфотографируйте их, и совет станет точнее." : "");
   const base = { text: template, plants: pick.map((p) => p.id), mode: "template" as "template" | "ai" };
 
