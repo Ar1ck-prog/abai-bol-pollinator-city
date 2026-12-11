@@ -114,8 +114,8 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
     const [x, y] = toXY(meta, lngLat[0], lngLat[1]);
     const [W, H] = meta.sizeM;
     const inside = !(x < 0 || y < 0 || x > W || y > H);
-    // вне центра сажать можно везде в городе: корм пересчитывается по сетке 200 м
-    if (!inside && (ctrlRef.current?.cityCellAt(lngLat[0], lngLat[1]) ?? -1) < 0) { say("Это за границей Алматы."); return; }
+    // сажать можно в любом месте карты: в центре пересчитываются цифры района, по городу — сетка 200 м
+    // (если сетка города ещё грузится, посадка учтётся, как только она появится)
     const p: Planting = { id: `u${Date.now().toString(36)}${Math.round(x)}`, plantId, x, y, source: "user" };
     if (inside) void ensureModel().catch(() => say("Не удалось загрузить данные для пересчёта. Проверьте интернет."));
     setPlantings((list) => [...list, p]);

@@ -69,7 +69,7 @@ export interface CityData {
 }
 /** Ячейка города для панели «Точка». food — месяцы с кормом с учётом посадок, base — без них. */
 export interface CityCellInfo { i: number; ll: [number, number]; trees: number; ha: number; verified: number; district: string | null; green: boolean; food: number; base: number }
-type CityLoaded = { city: CityData; cells: GeoJSON.FeatureCollection; trees: GeoJSON.FeatureCollection };
+type CityLoaded = { city: CityData; cells: GeoJSON.FeatureCollection; trees: Promise<GeoJSON.FeatureCollection | null> };
 let cityPromise: Promise<CityLoaded | null> | null = null;
 /** Город грузится один раз и после карты центра; ячейки и деревья внутри детального района не дублируем. */
 function loadCity(bbox: [number, number, number, number]) {
@@ -91,7 +91,8 @@ function loadCity(bbox: [number, number, number, number]) {
       // свойства как у деревьев центра, чтобы панель «Точка» показывала их так же: вид, где растёт, источник
       const props = new Map<string, Record<string, number | string>>();
       let id = 1_000_000;
-      await loadCityTrees(city.trees, ({ lng, lat, where, s }) => {
+      // сетку города показываем сразу (65 КБ), а деревья (1 МБ) догружаются следом
+      const treesP = loadCityTrees(city.trees, ({ lng, lat, where, s }) => {
         if (inCentre(lng, lat)) return;
         const key = `${s ?? "nv"}:${where}`;
         let p = props.get(key);
@@ -102,8 +103,8 @@ function loadCity(bbox: [number, number, number, number]) {
           props.set(key, p);
         }
         trees.push({ type: "Feature", id: id++, properties: p, geometry: { type: "Point", coordinates: [lng, lat] } });
-      });
-      return { city, cells: { type: "FeatureCollection", features: cells }, trees: { type: "FeatureCollection", features: trees } };
+      }).then((): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features: trees }), () => null);
+      return { city, cells: { type: "FeatureCollection", features: cells }, trees: treesP };
     } catch { cityPromise = null; return null; }
   })();
   return cityPromise;
@@ -393,7 +394,8 @@ export class MapController {
     this.applyCityPlantings(false);
     map.addSource("city-cells", { type: "geojson", data: data.cells });
     // 230 тыс. точек: тайлы режем только до 15-го зума, дальше карта растягивает готовые — меньше работы воркеру
-    map.addSource("city-trees", { type: "geojson", data: data.trees, maxzoom: 15, buffer: 16 });
+    map.addSource("city-trees", { type: "geojson", data: { type: "FeatureCollection", features: [] }, maxzoom: 15, buffer: 16 });
+    void data.trees.then((fc) => { if (fc && !this.destroyed) (map.getSource("city-trees") as GeoJSONSource | undefined)?.setData(fc); });
     map.addSource("city-picks", { type: "geojson", data: { type: "FeatureCollection", features: data.city.picks.map((p) => ({ type: "Feature", properties: { n: p.n }, geometry: { type: "Point", coordinates: p.ll } })) } });
     // слои города кладём под слои центра: центр всегда сверху и детальнее
     map.addLayer({ id: "city-heat", type: "fill", source: "city-cells", filter: ["==", ["get", "green"], 1], paint: { "fill-color": hexA(token("--heat-0"), 0.32), "fill-opacity": HEAT_OP, "fill-antialias": false } }, "heat-a");
