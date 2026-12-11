@@ -164,7 +164,7 @@ export default function Home() {
         <div className="hb-wrap">
           <div className="hb-head">
             <h2 id="app-h">Ароматный маршрут: {points.length} точек на живой карте</h2>
-            <p>Выберите месяц и точку. Маршрут в {km} км соединяет {points.length} клумб, а {route.bridgesNeeded} маячков-мостиков между ними держат шаг для пчелы не больше 300 метров. <Link className="hb-link" href="/map">Полная карта →</Link></p>
+            <p>Выберите месяц и точку. Маршрут в {km} км соединяет {points.length} клумб, а {route.bridgesNeeded} маячков-мостиков между ними держат шаг для пчелы не больше 300 метров. <Link className="hb-link" href="/map">Полная карта →</Link> <Link className="hb-link" href="/city">Вся Алматы →</Link></p>
           </div>
           <HomeMap points={points} bridges={bridges} bloom={bloom} gaps={gaps} lengthKm={km} />
         </div>

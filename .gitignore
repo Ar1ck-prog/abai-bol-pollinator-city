@@ -52,3 +52,6 @@ __pycache__
 
 # taste-skill checks (chrome profile, shots)
 /public/home/.taste-skill/
+
+# сырые ответы Overpass и GBIF для scripts/build-city.mjs (кэш, пересобирается)
+data/raw/city-*.json
