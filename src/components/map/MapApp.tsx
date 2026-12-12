@@ -10,7 +10,7 @@ import {
   toLL, type CellStats, type Corridors, type District, type Planting,
 } from "@/lib/model";
 import { PLANT_BY_ID, SEASON, monthsText, smartPick } from "@/lib/species";
-import type { LayerKey, MapController, Selection } from "./controller";
+import type { AreaView, LayerKey, MapController, Selection } from "./controller";
 import { Compare } from "./Compare";
 import { DetailView, DistrictView, SimView } from "./PanelViews";
 import { Search, type SearchHit } from "./Search";
@@ -40,6 +40,7 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
   const [tab, setTab] = useState<Tab>("district");
   const [snap, setSnap] = useState<Snap>("peek");
   const [plantings, setPlantings] = useState<Planting[]>([]);
+  const [view, setView] = useState<AreaView | null>(null);
   // по умолчанию умный подбор: растения под пустые месяцы конкретного места
   const [plantId, setPlantId] = useState("auto");
   const [placing, setPlacing] = useState(false);
@@ -182,6 +183,7 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
         onWheelHint: () => handlers.current.say("Масштаб колесом: зажмите Ctrl (⌘) или сначала кликните по карте", 2200),
         onError: (m) => handlers.current.say(m, 5000),
         onReady: () => !dead && setReady(true),
+        onView: (v) => !dead && setView(v),
       });
       ctrlRef.current = ctrl;
       setMainCtrl(ctrl);
@@ -428,7 +430,7 @@ export default function MapApp({ boot }: { boot: MapBoot }) {
         </div>
         <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
           {tab === "district" ? (
-            <DistrictView district={calc.district} base={calc.base} month={month} recs={recs} onRec={openRec} coverage={calc.monthShare} grownRecs={grownRecs} />
+            <DistrictView view={view} district={calc.district} base={calc.base} month={month} recs={recs} onRec={openRec} coverage={calc.monthShare} grownRecs={grownRecs} />
           ) : tab === "point" ? (
             <DetailView sel={sel} meta={meta} recs={recs} model={data} stats={calc.stats} plantings={plantings} month={month} grown={grownRecs}
               onGrow={grow} onShare={share}

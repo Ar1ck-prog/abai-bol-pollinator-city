@@ -14,12 +14,12 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: "Hungry Bee: карта голодных для пчёл улиц Алматы", template: "%s · Hungry Bee" },
   description:
-    "Где в центре Алматы пчёлам нечего есть с августа по октябрь и какие медоносы посадить. Для акимата и жителей. Abai Bol Hackathon 2026, кейс 3.",
+    "Где в Алматы пчёлам нечего есть с августа по октябрь и какие медоносы посадить. Для акимата и жителей. Abai Bol Hackathon 2026, кейс 3.",
   applicationName: "Hungry Bee",
   openGraph: {
     type: "website", locale: "ru_RU", siteName: "Hungry Bee",
     title: "Hungry Bee: карта голодных для пчёл улиц Алматы",
-    description: "Где в центре Алматы пчёлам нечего есть осенью и что посадить.",
+    description: "Где в Алматы пчёлам нечего есть осенью и что посадить.",
   },
   twitter: { card: "summary_large_image" },
 };

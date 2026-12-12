@@ -38,7 +38,7 @@ export function VideoHero() {
             </h1>
             <div className="mt-7 flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
               <p className="fade-up max-w-[44ch] text-lg leading-relaxed text-white/80 sm:text-xl" style={{ animationDelay: ".9s" }}>
-                Мы находим, где в центре Алматы пчёлам не хватает корма, и подбираем, что посадить — по фото улиц и спутнику.
+                Мы находим, где в Алматы пчёлам не хватает корма, и подбираем, что посадить — по фото улиц и спутнику.
               </p>
               <div className="fade-up flex flex-wrap gap-3" style={{ animationDelay: "1.05s" }}>
                 <ButtonLink href="/map" variant="pollen" size="lg"><IconMap size={20} />Карта корма</ButtonLink>

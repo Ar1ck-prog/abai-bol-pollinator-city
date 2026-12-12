@@ -11,7 +11,7 @@ import type { Meta } from "@/lib/model";
 import { BEE_REACH, toLL, type CellStats, type Corridors, type District, type Planting, type Recommendation } from "@/lib/model";
 import { PLACE_HOW, PLACE_LABEL, SCENT, amountText, placeType, planItems, scentRoute } from "@/lib/plan";
 import { KIND_LABEL, MONTH_IN, PLANTS, PLANT_BY_ID, SEASON, TREE_SPECIES, VALUE_LABEL, monthsText, photoOf, plural } from "@/lib/species";
-import type { Selection } from "./controller";
+import type { AreaView, Selection } from "./controller";
 import { AiAdvice } from "./AiAdvice";
 
 const CTX = ["отдельное дерево", "аллея вдоль улицы и арыка", "зелёный массив"];
@@ -161,10 +161,53 @@ function Row({ k, children }: { k: string; children: React.ReactNode }) {
   return (<><dt className="text-muted">{k}</dt><dd className="m-0 min-w-0">{children}</dd></>);
 }
 
-export function DistrictView({ district, base, month, recs, onRec, coverage, grownRecs }: {
-  district: District; base: District; month: number; recs: Recommendation[]; onRec: (i: number) => void; coverage: number; grownRecs: Set<number>;
+/** Цифры по городу или району под центром карты: меняются при движении карты и посадках. */
+function AreaStats({ v, month }: { v: AreaView; month: number }) {
+  const active = SEASON.includes(month as never);
+  const gap = SEASON.filter((m) => v.fed[m - 1] === 0);
+  const fedNow = v.fed[month - 1] ?? 0;
+  const share = v.greenCells ? Math.round((fedNow / v.greenCells) * 100) : 0;
+  const hungry = v.greenCells ? Math.round((v.greenCells - Math.min(...SEASON.map((m) => v.fed[m - 1]))) / v.greenCells * 100) : 0;
+  return (
+    <>
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="font-sans text-base font-bold">{v.name}</h2>
+        <span className="text-xs text-muted tabular">{v.km2.toLocaleString("ru-RU")} км²</span>
+      </div>
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line">
+        {[
+          [v.trees.toLocaleString("ru-RU"), "деревьев на карте", ""],
+          [v.greenCells.toLocaleString("ru-RU"), "зелёных клеток 200 × 200 м", ""],
+          [gap.length ? monthsText(gap) : "нет", "кормовой разрыв", gap.length ? "text-hungry-ink" : "text-fed-ink"],
+          [`${hungry}%`, "зелёных клеток хоть месяц без корма", hungry ? "text-hungry-ink" : "text-fed-ink"],
+        ].map(([val, l, c]) => (
+          <div key={l} className="flex flex-col-reverse justify-end gap-0.5 bg-surface px-3 py-2.5">
+            <dt className="text-xs text-muted">{l}</dt>
+            <dd className={`m-0 font-display text-xl font-medium tabular ${c}`}>{val}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-sm text-muted">
+        {active
+          ? <>В {MONTH_IN[month]} корм есть в <b className="text-ink tabular">{fedNow.toLocaleString("ru-RU")}</b> из {v.greenCells.toLocaleString("ru-RU")} зелёных клеток ({share}%).{v.planted ? <> Ваши посадки добавили корм {v.planted.toLocaleString("ru-RU")} {plural(v.planted, ["клетке", "клеткам", "клеткам"])}.</> : null} Двигайте карту — цифры считаются по району в центре экрана; отдалите — по всей Алматы.</>
+          : <>Зимой пчёлы не летают. Двигайте карту — цифры считаются по району в центре экрана.</>}
+      </p>
+    </>
+  );
+}
+
+export function DistrictView({ view, district, base, month, recs, onRec, coverage, grownRecs }: {
+  view: AreaView | null; district: District; base: District; month: number; recs: Recommendation[]; onRec: (i: number) => void; coverage: number; grownRecs: Set<number>;
 }) {
   const active = SEASON.includes(month as never);
+  if (view && view.scope !== "centre") return (
+    <div className="space-y-5">
+      <AreaStats v={view} month={month} />
+      <Legend />
+      <p className="text-sm text-muted">Точки посадки и ароматный маршрут рассчитаны для центра — нажмите «⤢», чтобы открыть его.</p>
+      <Link href="/report" className={btn("ink", "md", "w-full")}>Отчёт по точкам посадки</Link>
+    </div>
+  );
   return (
     <div className="space-y-5">
       <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line">

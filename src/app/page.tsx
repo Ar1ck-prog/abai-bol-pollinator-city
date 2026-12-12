@@ -2,6 +2,8 @@ import Link from "next/link";
 import { HeroShader } from "@/components/home/HeroShader";
 import { HomeMap, type HomePoint } from "@/components/home/HomeMap";
 import { MapWarmup } from "@/components/map/MapWarmup";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { getDistrict, getSummary } from "@/lib/data.server";
 import { toLL } from "@/lib/model";
 import { scentRoute } from "@/lib/plan";
@@ -32,6 +34,9 @@ const NOW = [["Абрикос, урюк", 3, 4], ["Яблоня", 4, 5], ["Ак�
 
 export default function Home() {
   const s = getSummary();
+  // вся Алматы: сетка 200 м (scripts/build-city.mjs)
+  const city = (JSON.parse(readFileSync(path.join(process.cwd(), "public", "data", "city.json"), "utf8")) as { summary: { areaKm2: number; trees: number; greenCells: number; fedByMonth: number[] } }).summary;
+  const n = (x: number) => x.toLocaleString("ru-RU");
   const d = getDistrict();
   const raw = s.bloomByMonth as number[];
   const bloom = Array.from({ length: 12 }, (_, i) => (raw.length > 12 ? raw[i + 1] : raw[i]) ?? 0);
@@ -66,7 +71,7 @@ export default function Home() {
         <div className="hb-wrap hb-hero__in">
           <p className="hb-pill"><span>Abai Bol 2026</span><span>кейс Pollinator City</span></p>
           <h1 id="hero-h">Карта голодных для пчёл улиц Алматы</h1>
-          <p className="hb-hero__lead">С августа по октябрь в центре не цветёт ни один подтверждённый медонос. Показываем акимату и жителям, где пчёлам нечего есть и что там посадить.</p>
+          <p className="hb-hero__lead">Мы посчитали всю Алматы: {n(city.areaKm2)} км², {n(city.trees)} деревьев, {n(city.greenCells)} зелёных клеток. В сентябре и октябре подтверждённого корма для пчёл нет ни в одной из них. Показываем, где пчёлам нечего есть и что там посадить.</p>
           <div className="hb-btns">
             <Link href="/map" className="hb-btn hb-btn--honey">Открыть карту<Arrow /></Link>
             <Link href="/report" className="hb-btn hb-btn--ghost">Скачать план<Arrow /></Link>
@@ -148,8 +153,8 @@ export default function Home() {
         {/* eslint-disable-next-line @next/next/no-img-element -- фон секции */}
         <img className="hb-gap__bg" src="/media/img/season-hunger.webp" alt="" aria-hidden loading="lazy" />
         <div className="hb-wrap hb-gap__in">
-          <h2 id="gap-h">Три месяца в году пчёлам в центре нечего есть</h2>
-          <p className="hb-gap__sub">Урюк, яблоня, акация и липа отцветают к июлю. С августа по октябрь в центре Алматы не цветёт ни один подтверждённый медонос.</p>
+          <h2 id="gap-h">Три месяца в году пчёлам в Алматы нечего есть</h2>
+          <p className="hb-gap__sub">Урюк, яблоня, акация и липа отцветают к июлю. По всему городу в августе корм есть только в {n(city.fedByMonth[7])} из {n(city.greenCells)} зелёных клеток, в сентябре и октябре — ни в одной.</p>
           <p className="hb-yr-h"><span>Сколько видов медоносов цветёт в центре</span><span className="hb-yr-h__g">{MONTH_SHORT[gapA]} – {MONTH_SHORT[gapB]}: 0</span></p>
           <ol className="hb-yr">
             {bloom.map((v, i) => (

@@ -15,7 +15,7 @@ export default function MapPage() {
   preconnect("https://tiles.openfreemap.org", { crossOrigin: "anonymous" });
   return (
     <Suspense fallback={<div className="fixed inset-0 grid place-items-center bg-sunken text-sm text-muted">Загружаю карту района…</div>}>
-      <h1 className="sr-only">Карта корма для пчёл в центре Алматы</h1>
+      <h1 className="sr-only">Карта корма для пчёл по всей Алматы</h1>
       <MapApp boot={getMapBoot()} />
     </Suspense>
   );

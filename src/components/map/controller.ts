@@ -32,6 +32,8 @@ export interface ControllerOptions {
   onWheelHint: () => void;
   onError: (msg: string) => void;
   onReady: () => void;
+  /** Цифры по тому, что сейчас на экране: город, район или центр. */
+  onView?: (v: AreaView) => void;
   /** Вторая карта для сравнения месяцев: без ввода и маркеров, камера синхронизируется снаружи. */
   passive?: boolean;
 }
@@ -66,7 +68,10 @@ export interface CityData {
   origin: [number, number]; mPerDeg: [number, number]; cellM: number; cols: number; rows: number; bbox: [number, number, number, number];
   cells: CityCell[]; districts: { name: string }[]; picks: { n: number; ll: [number, number]; district: string | null; park: string | null }[];
   trees: CityTreesMeta;
+  summary?: { areaKm2: number };
 }
+/** Цифры видимой области. fed[m-1] — сколько зелёных ячеек с кормом в месяц m (с учётом посадок). */
+export interface AreaView { scope: "city" | "district" | "centre"; name: string; km2: number; trees: number; greenCells: number; verified: number; fed: number[]; planted: number }
 /** Ячейка города для панели «Точка». food — месяцы с кормом с учётом посадок, base — без них. */
 export interface CityCellInfo { i: number; ll: [number, number]; trees: number; ha: number; verified: number; district: string | null; green: boolean; food: number; base: number }
 type CityLoaded = { city: CityData; cells: GeoJSON.FeatureCollection; trees: Promise<GeoJSON.FeatureCollection | null> };
@@ -260,6 +265,36 @@ export class MapController {
       map.on("mouseenter", l, () => { if (!this.placing) map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", l, () => { map.getCanvas().style.cursor = this.placing ? "crosshair" : ""; });
     }
+    map.on("moveend", () => this.emitView());
+  }
+
+  /** Что сейчас на экране: вся Алматы, район под центром карты или детальный центр — и цифры по нему. */
+  private emitView() {
+    const d = this.city, cb = this.opts.onView;
+    if (!d || !cb || this.destroyed) return;
+    const map = this.map, z = map.getZoom(), c = map.getCenter();
+    const [bw, bs, be, bn] = this.boot.meta.bbox;
+    if (z >= 12.5 && c.lng > bw && c.lng < be && c.lat > bs && c.lat < bn) return cb({ scope: "centre", name: "Центр", km2: 0, trees: 0, greenCells: 0, verified: 0, fed: [], planted: 0 });
+    let dist = -1;
+    if (z >= 11.6) {
+      const i = this.cityCellAt(c.lng, c.lat);
+      dist = d.city.cells.find((x) => x[0] === i)?.[5] ?? -1;
+    }
+    const food = new Map<number, number>();
+    for (const f of d.cells.features) food.set(f.id as number, f.properties!.food as number);
+    const fed = new Array(12).fill(0) as number[];
+    let n = 0, trees = 0, verified = 0, green = 0, planted = 0;
+    for (const [i, t, , base, v, di, g] of d.city.cells) {
+      if (dist >= 0 && di !== dist) continue;
+      n++; trees += t; verified += v;
+      if (g !== 1) continue;
+      green++;
+      const mask = food.get(i) ?? base;
+      if (mask !== base) planted++;
+      for (let m = 1; m <= 12; m++) if (mask & (1 << (m - 1))) fed[m - 1]++;
+    }
+    const km2 = dist < 0 && d.city.summary ? d.city.summary.areaKm2 : Math.round(n * d.city.cellM ** 2 / 1e6);
+    cb({ scope: dist < 0 ? "city" : "district", name: dist < 0 ? "Вся Алматы" : `${d.city.districts[dist]?.name ?? ""} район`, km2, trees, greenCells: green, verified, fed, planted });
   }
 
   cellAt(lng: number, lat: number) {
@@ -394,6 +429,7 @@ export class MapController {
     this.city = data;
     for (const f of data.cells.features) f.properties!.base ??= f.properties!.food;
     this.applyCityPlantings(false);
+    this.emitView();
     map.addSource("city-cells", { type: "geojson", data: data.cells });
     // 230 тыс. точек: тайлы режем только до 15-го зума, дальше карта растягивает готовые — меньше работы воркеру
     map.addSource("city-trees", { type: "geojson", data: { type: "FeatureCollection", features: [] }, maxzoom: 15, buffer: 16 });
@@ -490,6 +526,7 @@ export class MapController {
       if (pr.food !== food) { pr.food = food; changed = true; }
     }
     if (changed && push) (this.map.getSource("city-cells") as GeoJSONSource | undefined)?.setData(d.cells);
+    if (changed && push) this.emitView();
   }
 
   private applyCityMonth(m: number, showHeat: boolean) {
