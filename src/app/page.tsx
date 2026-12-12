@@ -35,7 +35,7 @@ const NOW = [["Абрикос, урюк", 3, 4], ["Яблоня", 4, 5], ["Ак�
 export default function Home() {
   const s = getSummary();
   // вся Алматы: сетка 200 м (scripts/build-city.mjs)
-  const city = (JSON.parse(readFileSync(path.join(process.cwd(), "public", "data", "city.json"), "utf8")) as { summary: { areaKm2: number; trees: number; greenCells: number; fedByMonth: number[] } }).summary;
+  const city = (JSON.parse(readFileSync(path.join(process.cwd(), "public", "data", "city.json"), "utf8")) as { summary: { areaKm2: number; trees: number; greenCells: number; verified: number; fedByMonth: number[] } }).summary;
   const n = (x: number) => x.toLocaleString("ru-RU");
   const d = getDistrict();
   const raw = s.bloomByMonth as number[];
@@ -182,8 +182,8 @@ export default function Home() {
           <div className="hb-cards">
             <article className="hb-card">
               <h3>Наносим деревья</h3>
-              <p>Положение каждого дерева центра берём из OpenStreetMap. Вид засчитываем только по подтверждённым наблюдениям GBIF и фото жителей.</p>
-              <div className="hb-panel"><span className="hb-big">{s.trees.toLocaleString("ru-RU")}<small>деревьев</small></span></div>
+              <p>Положение каждого дерева Алматы берём из OpenStreetMap: все восемь районов, {n(city.areaKm2)} км². Вид засчитываем только по подтверждённым наблюдениям GBIF и фото жителей.</p>
+              <div className="hb-panel"><span className="hb-big">{n(city.trees)}<small>деревьев по всей Алматы</small></span></div>
             </article>
             <article className="hb-card">
               <h3>Ищем пробел в цветении</h3>
@@ -275,7 +275,7 @@ export default function Home() {
             <div><h3>Почему именно август?</h3><p>Все подтверждённые медоносы центра отцветают к июлю. Пчёлам и шмелям в августе, сентябре и октябре в центре кормиться нечем.</p></div>
             <div><h3>Кому нужна эта карта?</h3><p>Акимату, чтобы сажать там, где корма нет, и жителям, чтобы узнать свою улицу и добавить фото деревьев.</p></div>
             <div><h3>Что в прототипе смоделировано?</h3><p>Точки посадки и маршрут рассчитаны по карте. Сами клумбы ещё не посажены, это план для акимата.</p></div>
-            <div><h3>Почему учитываются не все деревья?</h3><p>Вид известен у {s.identified.toLocaleString("ru-RU")} из {s.trees.toLocaleString("ru-RU")} деревьев. Без подтверждения дерево не считается ни полезным, ни бесполезным, поэтому корм пока занижен.</p></div>
+            <div><h3>Почему учитываются не все деревья?</h3><p>По всей Алматы вид подтверждён у {n(city.verified)} из {n(city.trees)} деревьев. Без подтверждения дерево не считается ни полезным, ни бесполезным, поэтому корм пока занижен.</p></div>
           </div>
         </div>
       </section>
